@@ -1,0 +1,6 @@
+sessions.db*
+static/uploads/
+__pycache__/
+*.pyc
+.git/
+test_app.py

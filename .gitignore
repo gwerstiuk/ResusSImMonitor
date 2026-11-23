@@ -1,0 +1,10 @@
+# Local runtime data & caches
+sessions.db
+sessions.db-journal
+sessions.db-wal
+sessions.db-shm
+static/uploads/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
