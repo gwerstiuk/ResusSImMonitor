@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResusSim Monitor — Simulation Patient Vitals Monitor</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-left">
+      <button class="nav-menu-btn" id="navMenuBtn" aria-label="Toggle navigation">☰</button>
+      <a class="nav-brand" href="/" data-nav-href="/">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00ff41" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="2 13 6 13 8.5 5 12 19 15 10 17.5 13 22 13"></polyline>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-title">ResusSim Monitor</span>
+          <span class="brand-sub">Simulation Patient Monitor</span>
+        </span>
+      </a>
+      <ul class="nav-links" id="navLinks">
+        <li><a href="/" data-nav-href="/" class="active">Home</a></li>
+        <li><a href="/control" data-nav-href="/control">Control vital signs</a></li>
+        <li><a href="/monitor" data-nav-href="/monitor">Display monitor</a></li>
+        <li><a href="/join">Change session ID</a></li>
+      </ul>
+    </div>
+    <div class="nav-right">
+      <span class="nav-badge" id="navSessionBadge" hidden></span>
+      <span class="nav-clock" id="navClock"></span>
+    </div>
+  </nav>
+
+  <main class="container">
+    <div class="flash-banner" id="flashBanner" hidden></div>
+
+    <!-- Hero section (shown on landing and join pages) -->
+    <section class="hero-grid" id="heroSection">
+      <div>
+        <h1 class="hero-title">
+          <span class="brand-icon" style="width:40px;height:40px;" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#00ff41" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="2 13 6 13 8.5 5 12 19 15 10 17.5 13 22 13"></polyline>
+            </svg>
+          </span>
+          ResusSim — Simulate patient vitals
+        </h1>
+        <p class="hero-lead">
+          An interactive patient vitals monitor for medical, nursing, and EMS simulation training.
+          Displays real-time vitals (HR, SpO₂, BP / MAP, ETCO₂, RR) and live physiological waveforms across 18 ECG rhythms.
+        </p>
+        <p class="hero-lead">
+          Pair any phone, tablet, or laptop as a remote controller using the session code or QR code,
+          with instant live sync and customizable <strong>High / Low alarms</strong> for every parameter.
+        </p>
+        <div class="notice-box">
+          <h3>Audio &amp; Multi-Device Alarms</h3>
+          <p style="margin:0;">
+            Click the volume icon at the bottom of the monitor page after loading to unlock SpO₂-pitched heart rate beeps
+            and clinical high/low threshold &amp; cardiac arrest alarms. Alarm limits can be configured from either the controller or the monitor.
+          </p>
+        </div>
+      </div>
+
+      <!-- Live animated mini-monitor preview -->
+      <div class="mini-monitor" aria-label="Live patient monitor preview">
+        <div class="mini-row" style="color:var(--vital-ecg);">
+          <div class="mini-val"><span class="lbl">ECG bpm</span><span class="num">84</span></div>
+          <canvas id="previewEcg" class="mini-canvas"></canvas>
+        </div>
+        <div class="mini-row" style="color:var(--vital-spo2);">
+          <div class="mini-val"><span class="lbl">SpO₂ %</span><span class="num">99</span></div>
+          <canvas id="previewPleth" class="mini-canvas"></canvas>
+        </div>
+        <div class="mini-row" style="color:var(--vital-bp);">
+          <div class="mini-val"><span class="lbl">BP mmHg</span><span class="num" style="font-size:1.12rem;">124/78</span></div>
+          <canvas id="previewBp" class="mini-canvas"></canvas>
+        </div>
+        <div class="mini-row" style="color:var(--vital-etco2);">
+          <div class="mini-val"><span class="lbl">ETCO₂ mmHg</span><span class="num">38</span></div>
+          <canvas id="previewEtco2" class="mini-canvas"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- View 1: Get Started (no session yet) -->
+    <section id="getStartedSection" hidden>
+      <h2 style="margin:0 0 0.25rem;">Let's get started!</h2>
+      <p style="margin:0 0 1rem;color:var(--text-muted);">Choose an option below to start or join a simulation session:</p>
+      <div class="action-cards-2">
+        <button type="button" class="big-card-btn card-blue" id="btnStartNew">
+          <h3>＋ Start new session</h3>
+          <p>Generate a new session ID and QR code so other devices can connect immediately.</p>
+        </button>
+        <button type="button" class="big-card-btn card-red" id="btnShowJoin">
+          <h3>⇄ Connect to existing session</h3>
+          <p>Enter an existing session code to link this device as a monitor or controller.</p>
+        </button>
+      </div>
+    </section>
+
+    <!-- View 2: Set / Join Existing Session ID -->
+    <section id="joinSection" class="panel join-form-box" hidden>
+      <h2 style="margin:0 0 0.3rem;">Set or Join Session ID</h2>
+      <p style="margin:0 0 0.75rem;color:var(--text-muted);font-size:0.9rem;">
+        Enter the code shown on another device, or pick any custom 3–24 character room code (e.g. <code>SIM101</code>).
+      </p>
+      <form id="joinForm">
+        <label for="sessionIdInput" style="font-size:0.85rem;font-weight:600;">Session ID</label>
+        <div class="join-input-row">
+          <input id="sessionIdInput" class="text-input" type="text" maxlength="24" autocomplete="off"
+                 placeholder="e.g. K7M4P9" required />
+          <button type="submit" class="btn btn-primary" style="white-space:nowrap;">Let's Go!</button>
+        </div>
+        <div id="joinError" style="color:#fca5a5;font-size:0.84rem;margin-top:0.45rem;" hidden></div>
+      </form>
+      <div style="margin-top:0.9rem;display:flex;gap:0.5rem;flex-wrap:wrap;">
+        <button type="button" class="btn btn-outline btn-sm" id="btnGenerateRandom">Generate random session instead</button>
+        <a href="/" class="btn btn-outline btn-sm" id="btnBackHome" hidden>Back to active session</a>
+      </div>
+    </section>
+
+    <!-- View 3: Session Hub (active session) -->
+    <section id="hubSection" hidden>
+      <h2 style="margin:0 0 0.2rem;">What do you want to do now?</h2>
+      <p style="margin:0 0 1rem;color:var(--text-muted);">Choose a role for this device:</p>
+
+      <div class="action-cards-3">
+        <a class="big-card-btn card-teal" id="hubControlLink" href="/control">
+          <h3>🎛 Control vital signs</h3>
+          <p>Use this device as the instructor controller — update vitals, rhythms, and high/low alarm limits.</p>
+        </a>
+        <a class="big-card-btn card-amber" id="hubMonitorLink" href="/monitor">
+          <h3>📈 Display patient monitor</h3>
+          <p>Display the live bedside patient monitor with waveforms, audio beeps, and active alarms.</p>
+        </a>
+        <a class="big-card-btn card-red" href="/join">
+          <h3>↻ Change session ID</h3>
+          <p>Start a brand-new session or enter a different code to switch rooms.</p>
+        </a>
+      </div>
+
+      <!-- Session ID & QR Code Card -->
+      <div class="qr-card" id="hubQrCard">
+        <div class="qr-info">
+          <div class="qr-sid-heading">
+            Current session ID: <span class="qr-sid-code" data-session-id>—</span>
+          </div>
+          <p class="qr-desc">
+            Scan the QR code from a phone or tablet, or enter the session ID on another device to sync in real time.
+          </p>
+          <div class="qr-url-line" data-join-url>Loading network address…</div>
+          <div class="qr-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-copy-id>Copy ID</button>
+            <button type="button" class="btn btn-outline btn-sm" data-copy-url>Copy Link</button>
+            <label style="font-size:0.8rem;color:var(--text-muted);display:inline-flex;align-items:center;gap:0.35rem;">
+              QR opens:
+              <select class="qr-select" data-qr-target>
+                <option value="hub">Role selector (Hub)</option>
+                <option value="control">Controller directly</option>
+                <option value="monitor">Monitor directly</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div class="qr-frame">
+          <img data-qr-img alt="Session QR code" />
+        </div>
+        <details class="qr-advanced">
+          <summary style="cursor:pointer;">Custom host / tunnel URL (optional)</summary>
+          <div class="qr-advanced-row">
+            <input type="text" class="text-input" style="padding:0.35rem 0.55rem;font-size:0.82rem;" data-base-url-input placeholder="http://192.168.1.50:8080" />
+            <button type="button" class="btn btn-outline btn-sm" data-base-url-reset>Auto-detect</button>
+          </div>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/js/app.js"></script>
+  <script src="/static/js/waveforms.js"></script>
+  <script src="/static/js/home.js"></script>
+</body>
+</html>

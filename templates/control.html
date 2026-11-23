@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Control Vital Signs | ResusSim Monitor</title>
+  <link rel="stylesheet" href="/static/css/styles.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-left">
+      <button class="nav-menu-btn" id="navMenuBtn" aria-label="Toggle navigation">☰</button>
+      <a class="nav-brand" href="/" data-nav-href="/">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00ff41" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="2 13 6 13 8.5 5 12 19 15 10 17.5 13 22 13"></polyline>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-title">ResusSim Monitor</span>
+          <span class="brand-sub">Remote Vital Signs Controller</span>
+        </span>
+      </a>
+      <ul class="nav-links" id="navLinks">
+        <li><a href="/" data-nav-href="/">Home</a></li>
+        <li><a href="/control" data-nav-href="/control" class="active">Control vital signs</a></li>
+        <li><a href="/monitor" data-nav-href="/monitor">Display monitor</a></li>
+        <li><a href="/join">Change session ID</a></li>
+      </ul>
+    </div>
+    <div class="nav-right">
+      <span class="nav-badge" id="navSessionBadge" hidden></span>
+      <span class="conn-pill" id="connPill"><span class="conn-dot"></span><span id="connText">Connecting…</span></span>
+      <span class="nav-clock" id="navClock"></span>
+    </div>
+  </nav>
+
+  <!-- Live Synced Alarm Status Banner -->
+  <div class="alarm-banner" id="ctrlAlarmBanner" hidden>
+    <div class="alarm-banner-pills" id="ctrlAlarmPills"></div>
+    <div class="alarm-banner-actions">
+      <span id="ctrlSilenceText" style="font-size:0.8rem;opacity:0.9;" hidden></span>
+      <button type="button" class="btn btn-sm btn-outline" style="border-color:rgba(255,255,255,0.45);color:#fff;" id="btnCtrlSilence">
+        🔇 Silence Monitor 2 min
+      </button>
+    </div>
+  </div>
+
+  <main class="control-container">
+    <!-- Quick Settings Accordion (Applies Immediately) -->
+    <section>
+      <button type="button" class="accordion-btn" id="btnToggleQuick" aria-expanded="false">
+        <span>⚡ Quick settings <small style="font-weight:400;color:var(--text-muted);margin-left:0.35rem;">(applies immediately)</small></span>
+        <span id="quickArrow">▾</span>
+      </button>
+      <div id="quickPanel" hidden>
+        <div class="quick-grid" id="quickGrid"></div>
+      </div>
+    </section>
+
+    <!-- Main Vitals Control Panel -->
+    <section class="panel">
+      <div class="control-header-row" style="margin-bottom:0.85rem;">
+        <div class="col-pill new-col">New settings</div>
+        <div class="rhythm-box">
+          <label for="rhythmSelect">Heart rhythm:</label>
+          <select id="rhythmSelect" class="rhythm-select"></select>
+        </div>
+        <div class="col-pill cur-col" title="Click any current value below to reset that slider">Current values</div>
+      </div>
+
+      <div class="slider-rows" id="sliderRows">
+        <!-- Heart rate -->
+        <div class="slider-row" data-field="hr">
+          <input type="number" class="draft-input" id="draft_hr" min="0" max="250" step="1" value="60" aria-label="New Heart Rate" />
+          <button type="button" class="step-btn" data-step="hr" data-delta="-1" aria-label="Decrease Heart Rate">−</button>
+          <div class="slider-center">
+            <div class="slider-label-line">
+              <span><strong>Heart rate</strong> (bpm)</span>
+              <span style="color:var(--vital-ecg);font-size:0.75rem;" id="hint_hr"></span>
+            </div>
+            <input type="range" class="slider-range" id="range_hr" min="0" max="250" step="1" value="60" />
+          </div>
+          <button type="button" class="step-btn" data-step="hr" data-delta="1" aria-label="Increase Heart Rate">+</button>
+          <button type="button" class="current-val-btn" id="cur_hr" title="Click to reset draft to live monitor value">60</button>
+        </div>
+
+        <!-- Respiratory rate -->
+        <div class="slider-row" data-field="rr">
+          <input type="number" class="draft-input" id="draft_rr" min="0" max="60" step="1" value="14" aria-label="New Respiratory Rate" />
+          <button type="button" class="step-btn" data-step="rr" data-delta="-1" aria-label="Decrease Respiratory Rate">−</button>
+          <div class="slider-center">
+            <div class="slider-label-line">
+              <span><strong>Respiratory rate</strong> (/min)</span>
+              <span style="color:var(--vital-etco2);font-size:0.75rem;" id="hint_rr"></span>
+            </div>
+            <input type="range" class="slider-range" id="range_rr" min="0" max="60" step="1" value="14" />
+          </div>
+          <button type="button" class="step-btn" data-step="rr" data-delta="1" aria-label="Increase Respiratory Rate">+</button>
+          <button type="button" class="current-val-btn" id="cur_rr" title="Click to reset draft to live monitor value">14</button>
+        </div>
+
+        <!-- SpO2 -->
+        <div class="slider-row" data-field="spo2">
+          <input type="number" class="draft-input" id="draft_spo2" min="0" max="100" step="1" value="100" aria-label="New SpO2" />
+          <button type="button" class="step-btn" data-step="spo2" data-delta="-1" aria-label="Decrease SpO2">−</button>
+          <div class="slider-center">
+            <div class="slider-label-line">
+              <span><strong>SpO₂</strong> (%)</span>
+              <span style="color:var(--vital-spo2);font-size:0.75rem;" id="hint_spo2"></span>
+            </div>
+            <input type="range" class="slider-range" id="range_spo2" min="0" max="100" step="1" value="100" />
+          </div>
+          <button type="button" class="step-btn" data-step="spo2" data-delta="1" aria-label="Increase SpO2">+</button>
+          <button type="button" class="current-val-btn" id="cur_spo2" title="Click to reset draft to live monitor value">100</button>
+        </div>
+
+        <!-- Systolic BP -->
+        <div class="slider-row" data-field="sbp">
+          <input type="number" class="draft-input" id="draft_sbp" min="0" max="250" step="1" value="120" aria-label="New Systolic BP" />
+          <button type="button" class="step-btn" data-step="sbp" data-delta="-1" aria-label="Decrease Systolic BP">−</button>
+          <div class="slider-center">
+            <div class="slider-label-line">
+              <span><strong>Systolic BP</strong> (mmHg)</span>
+              <label style="font-size:0.74rem;color:var(--text-muted);display:inline-flex;align-items:center;gap:0.25rem;cursor:pointer;">
+                <input type="checkbox" id="chkLinkBp" checked /> Link DBP
+              </label>
+            </div>
+            <input type="range" class="slider-range" id="range_sbp" min="0" max="250" step="1" value="120" />
+          </div>
+          <button type="button" class="step-btn" data-step="sbp" data-delta="1" aria-label="Increase Systolic BP">+</button>
+          <button type="button" class="current-val-btn" id="cur_sbp" title="Click to reset draft to live monitor value">120</button>
+        </div>
+
+        <!-- Diastolic BP -->
+        <div class="slider-row" data-field="dbp">
+          <input type="number" class="draft-input" id="draft_dbp" min="0" max="250" step="1" value="80" aria-label="New Diastolic BP" />
+          <button type="button" class="step-btn" data-step="dbp" data-delta="-1" aria-label="Decrease Diastolic BP">−</button>
+          <div class="slider-center">
+            <div class="slider-label-line">
+              <span><strong>Diastolic BP</strong> (mmHg)</span>
+              <span style="color:var(--vital-bp);font-size:0.75rem;" id="hint_map">MAP: 93</span>
+            </div>
+            <input type="range" class="slider-range" id="range_dbp" min="0" max="250" step="1" value="80" />
+          </div>
+          <button type="button" class="step-btn" data-step="dbp" data-delta="1" aria-label="Increase Diastolic BP">+</button>
+          <button type="button" class="current-val-btn" id="cur_dbp" title="Click to reset draft to live monitor value">80</button>
+        </div>
+
+        <!-- ETCO2 -->
+        <div class="slider-row" data-field="etco2">
+          <input type="number" class="draft-input" id="draft_etco2" min="0" max="150" step="1" value="38" aria-label="New ETCO2" />
+          <button type="button" class="step-btn" data-step="etco2" data-delta="-1" aria-label="Decrease ETCO2">−</button>
+          <div class="slider-center">
+            <div class="slider-label-line">
+              <span><strong>ETCO₂</strong> (<span id="ctrlEtco2Unit">mmHg</span>)</span>
+              <span style="color:var(--text-muted);font-size:0.75rem;" id="hint_etco2"></span>
+            </div>
+            <input type="range" class="slider-range" id="range_etco2" min="0" max="150" step="1" value="38" />
+          </div>
+          <button type="button" class="step-btn" data-step="etco2" data-delta="1" aria-label="Increase ETCO2">+</button>
+          <button type="button" class="current-val-btn" id="cur_etco2" title="Click to reset draft to live monitor value">38</button>
+        </div>
+      </div>
+
+      <!-- Apply & Shock Controls -->
+      <div class="apply-bar" style="margin-top:0.9rem;">
+        <button type="button" class="btn btn-danger apply-btn" id="btnApplyVitals">Apply new settings</button>
+        <label class="live-sync-toggle" title="When enabled, moving sliders updates the monitor immediately">
+          <input type="checkbox" id="chkLiveSync" />
+          <span>Instant Live Sync</span>
+        </label>
+      </div>
+
+      <div class="shock-row" style="margin-top:0.55rem;">
+        <button type="button" class="shock-btn" id="btnWorseningShock">
+          <strong>Worsening shock</strong>
+          <small>HR +5 | RR +2 | BP −5</small>
+        </button>
+        <button type="button" class="shock-btn" id="btnStageReset">
+          <strong>↻ Reset default values</strong>
+          <small>Stages defaults (click Apply to push / ROSC)</small>
+        </button>
+        <button type="button" class="shock-btn" id="btnImprovingShock">
+          <strong>Improving shock</strong>
+          <small>HR −5 | RR −2 | BP +5</small>
+        </button>
+      </div>
+    </section>
+
+    <!-- Configurable High / Low Alarms Panel -->
+    <section class="panel" id="alarmSettingsSection">
+      <div class="alarm-editor-header">
+        <div>
+          <h2 style="margin:0;font-size:1.05rem;">🔔 High &amp; Low Parameter Alarms</h2>
+          <p style="margin:0.15rem 0 0;font-size:0.8rem;color:var(--text-muted);">
+            Configure custom alarm thresholds for each vital sign. Triggers when value is &lt; Low or &gt; High.
+          </p>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" id="btnApplyAlarms">Apply alarm limits</button>
+      </div>
+
+      <div class="alarm-presets-row">
+        <button type="button" class="btn btn-sm btn-outline" data-ctrl-profile="adult">Adult Default</button>
+        <button type="button" class="btn btn-sm btn-outline" data-ctrl-profile="copd">COPD (88–92%)</button>
+        <button type="button" class="btn btn-sm btn-outline" data-ctrl-profile="pediatric">Pediatric</button>
+        <button type="button" class="btn btn-sm btn-outline" id="ctrlEnableAllAlarms">Enable All</button>
+        <button type="button" class="btn btn-sm btn-outline" id="ctrlDisableAllAlarms">Disable All</button>
+      </div>
+
+      <div class="alarm-head-row">
+        <span>On</span>
+        <span>Parameter</span>
+        <span style="text-align:center;">Low</span>
+        <span style="text-align:center;">High</span>
+        <span style="text-align:center;">Live</span>
+      </div>
+      <div class="alarm-table" id="ctrlAlarmRows"></div>
+
+      <div class="alarm-extra-row">
+        <label class="switch-label">
+          <input type="checkbox" id="ctrlArrestAlarmChk" checked />
+          <span>Cardiac arrest alarm (Asystole / VF / pVT / PEA)</span>
+        </label>
+        <label class="switch-label">
+          <input type="checkbox" id="ctrlRedForAllChk" />
+          <span>Use Philips Red Alarm tone for all limit breaches</span>
+        </label>
+        <label class="switch-label">
+          <input type="checkbox" id="ctrlMuteAlarmsChk" />
+          <span>Mute monitor alarm audio (visual alerts stay active)</span>
+        </label>
+      </div>
+
+      <div class="sound-box">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.6rem;flex-wrap:wrap;">
+          <h3>🔊 Monitor Alarm Sound (Philips IntelliVue MP30)</h3>
+          <div style="display:flex;gap:0.4rem;flex-wrap:wrap;">
+            <input type="file" id="ctrlUploadRedAudio" accept="audio/*" hidden />
+            <button type="button" class="btn btn-sm btn-outline" id="btnCtrlUploadRed">Upload Custom Red Clip</button>
+            <input type="file" id="ctrlUploadYellowAudio" accept="audio/*" hidden />
+            <button type="button" class="btn btn-sm btn-outline" id="btnCtrlUploadYellow">Upload Custom Yellow Clip</button>
+          </div>
+        </div>
+        <select id="ctrlSoundProfileSelect" class="sound-select" aria-label="Monitor alarm sound profile"></select>
+        <span class="upload-status" id="ctrlAudioClipStatus"></span>
+      </div>
+    </section>
+
+    <!-- Display Settings Button -->
+    <button type="button" class="accordion-btn" id="btnCtrlDisplayDrawer">
+      <span>⚙ Display Settings &amp; Units</span>
+      <span>›</span>
+    </button>
+
+    <!-- Session ID & QR Code Card -->
+    <div class="qr-card" id="ctrlQrCard">
+      <div class="qr-info">
+        <div class="qr-sid-heading">
+          Current session ID: <span class="qr-sid-code" data-session-id>—</span>
+        </div>
+        <p class="qr-desc">
+          Scan from a tablet or computer to display the live patient monitor for this session.
+        </p>
+        <div class="qr-url-line" data-join-url>Loading…</div>
+        <div class="qr-actions">
+          <button type="button" class="btn btn-primary btn-sm" data-copy-id>Copy ID</button>
+          <button type="button" class="btn btn-outline btn-sm" data-copy-url>Copy Link</button>
+          <label style="font-size:0.8rem;color:var(--text-muted);display:inline-flex;align-items:center;gap:0.35rem;">
+            QR opens:
+            <select class="qr-select" data-qr-target>
+              <option value="monitor" selected>Monitor directly</option>
+              <option value="hub">Role selector (Hub)</option>
+              <option value="control">Controller directly</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="qr-frame">
+        <img data-qr-img alt="Session QR code" />
+      </div>
+    </div>
+  </main>
+
+  <!-- Controller Display Settings Drawer -->
+  <div class="drawer-backdrop" id="ctrlBackdrop" hidden></div>
+  <aside class="drawer" id="ctrlDisplayDrawer" hidden aria-label="Controller Display Settings">
+    <div class="drawer-header">
+      <h2>⚙ Display Settings</h2>
+      <button type="button" class="drawer-close" id="btnCloseCtrlDrawer" aria-label="Close">×</button>
+    </div>
+    <div class="drawer-body">
+      <div class="drawer-section">
+        <h3>ETCO₂ units (synced across session)</h3>
+        <div class="btn-group-row">
+          <button type="button" class="btn btn-sm" id="btnCtrlKpa">kPa</button>
+          <button type="button" class="btn btn-sm" id="btnCtrlMmhg">mmHg</button>
+        </div>
+      </div>
+      <div class="drawer-section">
+        <h3>Session QR Code Card</h3>
+        <button type="button" class="btn btn-outline" style="width:100%;" id="btnCtrlToggleQr">👁 Show / Hide Session ID &amp; QR</button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="/static/js/app.js"></script>
+  <script src="/static/js/controller.js"></script>
+</body>
+</html>
