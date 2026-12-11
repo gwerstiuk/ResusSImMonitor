@@ -34,6 +34,8 @@
       this.alarmTimer = null;
       this.customLoopNode = null;
       this.activeNodes = new Set();
+      this.nbpNodes = new Set();
+      this.noiseBuffer = null;
       this.testStopTimer = null;
     }
 
@@ -150,14 +152,18 @@
 
     /**
      * Play Philips-style SpO2-pitch-modulated QRS pulse beep (660 Hz at 100% -> 340 Hz at <=65%).
+     * Falls back to a neutral ECG-derived QRS beep (520 Hz) if pleth signal is lost.
      */
-    playHeartbeat(spo2) {
+    playHeartbeat(spo2, plethLost) {
       if (!this.unlocked || this.volume <= 0.005 || !this.ctx || !this.masterGain) return;
       if (this.ctx.state === "suspended") return;
 
-      const sat = clamp(Number(spo2) || 0, 65, 100);
-      const norm = (sat - 65) / 35;
-      const freq = 340 + Math.pow(norm, 1.2) * 320;
+      let freq = 520;
+      if (!plethLost) {
+        const sat = clamp(Number(spo2) || 0, 65, 100);
+        const norm = (sat - 65) / 35;
+        freq = 340 + Math.pow(norm, 1.2) * 320;
+      }
 
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
@@ -388,6 +394,196 @@
           this._playSynthesizedBurst(this.alarmSeverity);
         }
       }, spec.intervalMs);
+    }
+
+    _getNoiseBuffer() {
+      if (!this.ctx) return null;
+      if (this.noiseBuffer) return this.noiseBuffer;
+      const sampleRate = this.ctx.sampleRate;
+      const length = sampleRate * 2;
+      const buf = this.ctx.createBuffer(1, length, sampleRate);
+      const data = buf.getChannelData(0);
+      let lastOut = 0;
+      for (let i = 0; i < length; i++) {
+        const white = Math.random() * 2 - 1;
+        // Soft pink-ish filtered noise for realistic air flow / valve release
+        data[i] = (lastOut + 0.08 * white) / 1.08;
+        lastOut = data[i];
+      }
+      this.noiseBuffer = buf;
+      return buf;
+    }
+
+    /**
+     * Synthesize a realistic mechanical blood pressure cuff inflation hum (0-3.0s),
+     * stepwise oscillometric valve deflation puffs (3.0-5.1s), and Philips completion chime (5.2s).
+     */
+    playNbpCuffSound(inflateSec, totalSec) {
+      this.ensureContext();
+      if (this.volume <= 0.02) {
+        this.setVolume(this.prevVolume > 0.05 ? this.prevVolume : 0.6);
+      }
+      this.stopNbpCuffSound();
+      if (!this.ctx || !this.masterGain) return;
+
+      const t0 = this.ctx.currentTime + 0.02;
+      const tInf = inflateSec || 3.0;
+      const tEnd = totalSec || 5.2;
+
+      const track = (node) => {
+        this.nbpNodes.add(node);
+        node.onended = () => this.nbpNodes.delete(node);
+      };
+
+      // --- Phase 1: Mechanical diaphragm air-pump hum ---
+      const pumpGain = this.ctx.createGain();
+      pumpGain.gain.setValueAtTime(0.0001, t0);
+      pumpGain.gain.linearRampToValueAtTime(0.28, t0 + 0.14);
+      pumpGain.gain.setValueAtTime(0.3, t0 + tInf - 0.15);
+      pumpGain.gain.exponentialRampToValueAtTime(0.0001, t0 + tInf + 0.14);
+
+      // Warm enclosure filter so pump hum sounds mechanical, not buzzy
+      const pumpFilter = this.ctx.createBiquadFilter();
+      pumpFilter.type = "lowpass";
+      pumpFilter.frequency.setValueAtTime(360, t0);
+      pumpFilter.frequency.linearRampToValueAtTime(480, t0 + tInf);
+      pumpFilter.Q.value = 1.6;
+
+      const pumpBody = this.ctx.createBiquadFilter();
+      pumpBody.type = "peaking";
+      pumpBody.frequency.value = 135;
+      pumpBody.Q.value = 2.0;
+      pumpBody.gain.value = 6.5;
+
+      // Amplitude-modulate pump with diaphragm stroke LFO (~19 -> 24 Hz chug)
+      const chugGain = this.ctx.createGain();
+      chugGain.gain.value = 0.85;
+      const chugLfo = this.ctx.createOscillator();
+      const chugDepth = this.ctx.createGain();
+      chugLfo.type = "sine";
+      chugLfo.frequency.setValueAtTime(19, t0);
+      chugLfo.frequency.linearRampToValueAtTime(24, t0 + tInf);
+      chugDepth.gain.value = 0.22;
+      chugLfo.connect(chugDepth);
+      chugDepth.connect(chugGain.gain);
+
+      // Motor fundamental (loads upward slightly under cuff pressure, then spins down)
+      const motor1 = this.ctx.createOscillator();
+      motor1.type = "sawtooth";
+      motor1.frequency.setValueAtTime(56, t0);
+      motor1.frequency.linearRampToValueAtTime(72, t0 + tInf);
+      motor1.frequency.exponentialRampToValueAtTime(38, t0 + tInf + 0.14);
+
+      const motor2 = this.ctx.createOscillator();
+      motor2.type = "triangle";
+      motor2.frequency.setValueAtTime(112, t0);
+      motor2.frequency.linearRampToValueAtTime(144, t0 + tInf);
+      motor2.frequency.exponentialRampToValueAtTime(76, t0 + tInf + 0.14);
+
+      const m2Gain = this.ctx.createGain();
+      m2Gain.gain.value = 0.55;
+
+      motor1.connect(pumpFilter);
+      motor2.connect(m2Gain);
+      m2Gain.connect(pumpFilter);
+      pumpFilter.connect(pumpBody);
+      pumpBody.connect(chugGain);
+      chugGain.connect(pumpGain);
+      pumpGain.connect(this.masterGain);
+
+      motor1.start(t0);
+      motor2.start(t0);
+      chugLfo.start(t0);
+      motor1.stop(t0 + tInf + 0.18);
+      motor2.stop(t0 + tInf + 0.18);
+      chugLfo.stop(t0 + tInf + 0.18);
+      track(motor1);
+      track(motor2);
+      track(chugLfo);
+
+      // Subtle airflow hiss during inflation
+      const noiseBuf = this._getNoiseBuffer();
+      if (noiseBuf) {
+        const airSrc = this.ctx.createBufferSource();
+        airSrc.buffer = noiseBuf;
+        airSrc.loop = true;
+        const airBp = this.ctx.createBiquadFilter();
+        airBp.type = "bandpass";
+        airBp.frequency.setValueAtTime(650, t0);
+        airBp.frequency.linearRampToValueAtTime(950, t0 + tInf);
+        airBp.Q.value = 1.1;
+        const airGain = this.ctx.createGain();
+        airGain.gain.setValueAtTime(0.0001, t0);
+        airGain.gain.linearRampToValueAtTime(0.09, t0 + 0.2);
+        airGain.gain.setValueAtTime(0.09, t0 + tInf - 0.1);
+        airGain.gain.exponentialRampToValueAtTime(0.0001, t0 + tInf + 0.08);
+        airSrc.connect(airBp);
+        airBp.connect(airGain);
+        airGain.connect(this.masterGain);
+        airSrc.start(t0);
+        airSrc.stop(t0 + tInf + 0.1);
+        track(airSrc);
+
+        // --- Phase 2: Stepwise valve release puffs during oscillometric deflation ---
+        const steps = [
+          [tInf + 0.28, 0.12, 0.12, 1450],
+          [tInf + 0.72, 0.12, 0.11, 1380],
+          [tInf + 1.16, 0.12, 0.1, 1300],
+          [tInf + 1.6, 0.12, 0.09, 1220],
+          // Final rapid dump-valve release
+          [tEnd - 0.34, 0.32, 0.18, 1750],
+        ];
+        steps.forEach(([off, dur, amp, freq]) => {
+          const puff = this.ctx.createBufferSource();
+          puff.buffer = noiseBuf;
+          puff.loop = true;
+          const bp = this.ctx.createBiquadFilter();
+          bp.type = "bandpass";
+          bp.frequency.value = freq;
+          bp.Q.value = 1.4;
+          const pg = this.ctx.createGain();
+          const ts = t0 + off;
+          pg.gain.setValueAtTime(0.0001, ts);
+          pg.gain.linearRampToValueAtTime(amp, ts + 0.015);
+          pg.gain.exponentialRampToValueAtTime(0.0001, ts + dur);
+          puff.connect(bp);
+          bp.connect(pg);
+          pg.connect(this.masterGain);
+          puff.start(ts);
+          puff.stop(ts + dur + 0.02);
+          track(puff);
+        });
+      }
+
+      // --- Phase 3: Soft Philips NBP completion confirmation chime ---
+      const chimeNotes = [
+        [tEnd + 0.02, 880, 0.075],
+        [tEnd + 0.11, 1175, 0.12],
+      ];
+      chimeNotes.forEach(([off, freq, dur]) => {
+        const osc = this.ctx.createOscillator();
+        const cg = this.ctx.createGain();
+        const ts = t0 + off;
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, ts);
+        cg.gain.setValueAtTime(0.0001, ts);
+        cg.gain.linearRampToValueAtTime(0.18, ts + 0.008);
+        cg.gain.exponentialRampToValueAtTime(0.0001, ts + dur);
+        osc.connect(cg);
+        cg.connect(this.masterGain);
+        osc.start(ts);
+        osc.stop(ts + dur + 0.02);
+        track(osc);
+      });
+    }
+
+    stopNbpCuffSound() {
+      this.nbpNodes.forEach((node) => {
+        try {
+          node.stop();
+        } catch (_) {}
+      });
+      this.nbpNodes.clear();
     }
 
     _stopAlarmLoop() {

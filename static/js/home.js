@@ -25,6 +25,7 @@
       ecg: document.getElementById("previewEcg"),
       pleth: document.getElementById("previewPleth"),
       bp: document.getElementById("previewBp"),
+      resp: document.getElementById("previewResp"),
       etco2: document.getElementById("previewEtco2"),
     },
     { sweepSeconds: 4.8 }
@@ -36,7 +37,7 @@
     spo2: 99,
     sbp: 124,
     dbp: 78,
-    etco2: 4.5,
+    etco2: 5.066,
   });
   previewEngine.start();
 

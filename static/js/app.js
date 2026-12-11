@@ -150,13 +150,94 @@
 
   const ALARM_PARAMS = [
     { key: "hr", label: "Heart Rate", shortLabel: "HR", unit: "bpm", min: 0, max: 250, step: 1, color: "green" },
-    { key: "spo2", label: "SpO₂", shortLabel: "SpO₂", unit: "%", min: 0, max: 100, step: 1, color: "yellow" },
-    { key: "sbp", label: "Systolic BP", shortLabel: "SBP", unit: "mmHg", min: 0, max: 250, step: 1, color: "red" },
-    { key: "dbp", label: "Diastolic BP", shortLabel: "DBP", unit: "mmHg", min: 0, max: 250, step: 1, color: "red" },
-    { key: "map", label: "Mean Arterial Pressure", shortLabel: "MAP", unit: "mmHg", min: 0, max: 250, step: 1, color: "red" },
+    { key: "spo2", label: "SpO₂", shortLabel: "SpO₂", unit: "%", min: 0, max: 100, step: 1, color: "cyan" },
+    { key: "sbp", label: "Systolic BP", shortLabel: "SBP", unit: "mmHg", min: 0, max: 250, step: 1, color: "darkred" },
+    { key: "dbp", label: "Diastolic BP", shortLabel: "DBP", unit: "mmHg", min: 0, max: 250, step: 1, color: "darkred" },
+    { key: "map", label: "Mean Arterial Pressure", shortLabel: "MAP", unit: "mmHg", min: 0, max: 250, step: 1, color: "darkred" },
+    { key: "rr", label: "Respiratory Rate", shortLabel: "RR", unit: "/min", min: 0, max: 60, step: 1, color: "yellow" },
     { key: "etco2", label: "ETCO₂", shortLabel: "ETCO₂", unit: "dynamic", min: 0, max: 20, step: 0.1, color: "white" },
-    { key: "rr", label: "Respiratory Rate", shortLabel: "RR", unit: "/min", min: 0, max: 60, step: 1, color: "white" },
   ];
+
+  const DEFAULT_CHANNEL_COLORS = {
+    ecg: "#18ff3c",
+    spo2: "#3ae8ff",
+    abp: "#d92626",
+    resp: "#ffd426",
+    etco2: "#f8fafc",
+    nbp: "#e066ff",
+  };
+
+  const COLOR_CHANNELS = [
+    { key: "ecg", label: "ECG / HR", cssVar: "--vital-ecg" },
+    { key: "spo2", label: "SpO₂ / Pleth", cssVar: "--vital-spo2" },
+    { key: "abp", label: "ABP (Arterial)", cssVar: "--vital-bp" },
+    { key: "resp", label: "RR (Resp)", cssVar: "--vital-resp" },
+    { key: "etco2", label: "EtCO₂ / awRR", cssVar: "--vital-etco2" },
+    { key: "nbp", label: "NBP (Cuff BP)", cssVar: "--vital-nbp" },
+  ];
+
+  const COLOR_PALETTE = [
+    { name: "Neon Green", hex: "#18ff3c" },
+    { name: "Light Blue", hex: "#3ae8ff" },
+    { name: "Dark Red", hex: "#d92626" },
+    { name: "Yellow", hex: "#ffd426" },
+    { name: "White", hex: "#f8fafc" },
+    { name: "Pink / Purple", hex: "#e066ff" },
+    { name: "Bright Red", hex: "#ff3b30" },
+    { name: "Orange", hex: "#ff8c1a" },
+    { name: "Royal Blue", hex: "#4d8dff" },
+    { name: "Teal", hex: "#2dd4bf" },
+  ];
+
+  function resolveChannelColors(display) {
+    const raw = (display && display.colors) || {};
+    const out = { ...DEFAULT_CHANNEL_COLORS };
+    COLOR_CHANNELS.forEach((ch) => {
+      if (typeof raw[ch.key] === "string" && /^#[0-9a-fA-F]{6}$/.test(raw[ch.key])) {
+        out[ch.key] = raw[ch.key].toLowerCase();
+      }
+    });
+    return out;
+  }
+
+  function applyVitalColorsToDocument(display) {
+    const colors = resolveChannelColors(display);
+    const root = document.documentElement;
+    COLOR_CHANNELS.forEach((ch) => {
+      root.style.setProperty(ch.cssVar, colors[ch.key]);
+    });
+    return colors;
+  }
+
+  /**
+   * Render touch-friendly vital + waveform color swatch rows into containerEl.
+   */
+  function renderColorPicker(containerEl, colors, onPick) {
+    if (!containerEl) return;
+    const activeColors = colors || DEFAULT_CHANNEL_COLORS;
+    containerEl.innerHTML = COLOR_CHANNELS.map((ch) => {
+      const currentHex = (activeColors[ch.key] || DEFAULT_CHANNEL_COLORS[ch.key]).toLowerCase();
+      const swatches = COLOR_PALETTE.map((sw) => {
+        const isSel = sw.hex.toLowerCase() === currentHex;
+        return `<button type="button" class="color-swatch${isSel ? " selected" : ""}"
+          data-color-channel="${ch.key}" data-color-hex="${sw.hex}"
+          style="background:${sw.hex};" title="${ch.label}: ${sw.name}"
+          aria-label="Set ${ch.label} color to ${sw.name}" aria-pressed="${isSel}"></button>`;
+      }).join("");
+      return `<div class="color-channel-row">
+        <span class="color-channel-label" style="color:${currentHex};">${ch.label}</span>
+        <div class="color-swatch-row">${swatches}</div>
+      </div>`;
+    }).join("");
+
+    containerEl.querySelectorAll("[data-color-channel]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const channel = btn.getAttribute("data-color-channel");
+        const hex = btn.getAttribute("data-color-hex");
+        if (onPick) onPick(channel, hex);
+      });
+    });
+  }
 
   const ALARM_SOUND_PROFILES = [
     {
@@ -180,6 +261,7 @@
   const ALARM_PROFILES = {
     adult: {
       name: "Adult Default",
+      patientType: "adult",
       alarms: {
         hr: { enabled: true, low: 50, high: 120 },
         spo2: { enabled: true, low: 90, high: 100 },
@@ -193,6 +275,7 @@
     },
     copd: {
       name: "COPD (SpO₂ 88–92%)",
+      patientType: "adult",
       alarms: {
         hr: { enabled: true, low: 50, high: 120 },
         spo2: { enabled: true, low: 88, high: 92 },
@@ -206,6 +289,7 @@
     },
     pediatric: {
       name: "Pediatric",
+      patientType: "pediatric",
       alarms: {
         hr: { enabled: true, low: 70, high: 150 },
         spo2: { enabled: true, low: 92, high: 100 },
@@ -214,6 +298,20 @@
         map: { enabled: true, low: 55, high: 90 },
         etco2: { enabled: true, low: 4.666, high: 6.0 },
         rr: { enabled: true, low: 14, high: 35 },
+        arrest_alarm: true,
+      },
+    },
+    neonatal: {
+      name: "Neonatal",
+      patientType: "neonatal",
+      alarms: {
+        hr: { enabled: true, low: 100, high: 180 },
+        spo2: { enabled: true, low: 90, high: 95 },
+        sbp: { enabled: true, low: 50, high: 85 },
+        dbp: { enabled: true, low: 25, high: 55 },
+        map: { enabled: true, low: 35, high: 65 },
+        etco2: { enabled: true, low: 4.666, high: 6.666 },
+        rr: { enabled: true, low: 30, high: 60 },
         arrest_alarm: true,
       },
     },
@@ -253,6 +351,12 @@
     return units === "mmHg" ? String(num) : num.toFixed(1);
   }
 
+  function plethThresholdsForDisplay(display) {
+    const pt = (display && display.patient_type) || "adult";
+    if (pt === "neonatal") return { lowMap: 35, flatMap: 25, mildMap: 45 };
+    return { lowMap: 60, flatMap: 45, mildMap: 75 };
+  }
+
   /**
    * Evaluate all active alarms against current vitals and user-configured limits.
    * Strict threshold semantics: triggers when value < low OR value > high.
@@ -260,6 +364,7 @@
   function evaluateAlarms(vitals, alarms, display, nowMs) {
     const now = typeof nowMs === "number" ? nowMs : Date.now();
     const units = (display && display.etco2_units) || "mmHg";
+    const plethThresh = plethThresholdsForDisplay(display);
     const active = [];
     const byParam = {};
     const arrest = isArrestRhythm(vitals.rhythm);
@@ -325,16 +430,39 @@
       checkNumeric("hr", "HR", vitals.hr, alarms.hr, "bpm", (v, dir) =>
         dir === "low" ? v <= 35 : v >= 165
       );
-      checkNumeric("spo2", "SpO₂", vitals.spo2, alarms.spo2, "%", (v, dir) =>
-        dir === "low" ? v < 85 : false
-      );
+      const mapVal = calcMAP(vitals.sbp, vitals.dbp);
+
+      // Low Pleth / poor peripheral perfusion alarm when MAP drops below perfusion threshold
+      if (alarms.spo2 && alarms.spo2.enabled && mapVal < plethThresh.lowMap) {
+        const isFlat = mapVal < plethThresh.flatMap;
+        const plethSev = alarms.red_for_all || isFlat ? "critical" : "warning";
+        const plethItem = {
+          param: "pleth",
+          direction: "low",
+          severity: plethSev,
+          label: "LOW PLETH",
+          valueText: String(mapVal),
+          limitText: String(plethThresh.lowMap),
+          message: isFlat
+            ? `▼ SpO₂ LOW PLETH / NO SIGNAL (MAP ${mapVal} < ${plethThresh.flatMap} mmHg)`
+            : `▼ SpO₂ LOW PLETH (MAP ${mapVal} < ${plethThresh.lowMap} mmHg)`,
+        };
+        active.push(plethItem);
+        byParam.pleth = plethItem;
+      }
+
+      // Only evaluate SpO2 numeric limit when pleth signal is still readable
+      if (mapVal >= plethThresh.flatMap) {
+        checkNumeric("spo2", "SpO₂", vitals.spo2, alarms.spo2, "%", (v, dir) =>
+          dir === "low" ? v < 85 : false
+        );
+      }
       checkNumeric("sbp", "SBP", vitals.sbp, alarms.sbp, "mmHg", (v, dir) =>
         dir === "low" ? v < 70 : v >= 210
       );
       checkNumeric("dbp", "DBP", vitals.dbp, alarms.dbp, "mmHg", (v, dir) =>
         dir === "low" ? v < 40 : v >= 125
       );
-      const mapVal = calcMAP(vitals.sbp, vitals.dbp);
       checkNumeric("map", "MAP", mapVal, alarms.map, "mmHg", (v, dir) =>
         dir === "low" ? v < 55 : v >= 145
       );
@@ -492,6 +620,7 @@
       this.closed = false;
       this.serverOffsetMs = 0;
       this.lastState = null;
+      this.lastTransition = null;
       this.lastClients = { total: 1, monitor: 0, controller: 0, hub: 0 };
     }
 
@@ -532,9 +661,10 @@
         this.serverOffsetMs = env.server_time - Date.now();
       }
       this.lastState = env.state;
+      this.lastTransition = env.transition || null;
       if (env.clients) this.lastClients = env.clients;
       if (this.callbacks.onState) {
-        this.callbacks.onState(env.state, env.clients || this.lastClients);
+        this.callbacks.onState(env.state, env.clients || this.lastClients, this.lastTransition);
       }
     }
 
@@ -637,6 +767,24 @@
         `/api/sessions/${encodeURIComponent(this.sessionId)}/alarm_audio?tier=${encodeURIComponent(tier)}`,
         { method: "DELETE" }
       );
+      this._handleEnvelope(env);
+      return env;
+    }
+
+    async addTransitionTime(addSeconds, targetVitals) {
+      const env = await apiJson(`/api/sessions/${encodeURIComponent(this.sessionId)}/transition`, {
+        method: "POST",
+        body: JSON.stringify({ add_seconds: addSeconds, vitals: targetVitals }),
+      });
+      this._handleEnvelope(env);
+      return env;
+    }
+
+    async cancelTransition() {
+      const env = await apiJson(`/api/sessions/${encodeURIComponent(this.sessionId)}/transition`, {
+        method: "POST",
+        body: JSON.stringify({ cancel: true }),
+      });
       this._handleEnvelope(env);
       return env;
     }
@@ -794,12 +942,19 @@
     ALARM_PARAMS,
     ALARM_PROFILES,
     ALARM_SOUND_PROFILES,
+    DEFAULT_CHANNEL_COLORS,
+    COLOR_CHANNELS,
+    COLOR_PALETTE,
+    resolveChannelColors,
+    applyVitalColorsToDocument,
+    renderColorPicker,
     clamp,
     isArrestRhythm,
     calcMAP,
     etco2ToDisplayNumber,
     etco2FromDisplayNumber,
     formatEtco2,
+    plethThresholdsForDisplay,
     evaluateAlarms,
     getUrlParam,
     getSavedSessionId,

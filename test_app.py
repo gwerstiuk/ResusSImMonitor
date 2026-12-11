@@ -222,6 +222,7 @@ class TestServerAPIAndSSE(unittest.TestCase):
         )
 
     def tearDown(self) -> None:
+        self.store.close()
         self._tmpdir.cleanup()
 
     def _dispatch(
@@ -418,8 +419,93 @@ class TestServerAPIAndSSE(unittest.TestCase):
             status, _, resp_body = self._dispatch("DELETE", "/api/sessions/SND101/alarm_audio?tier=red")
             self.assertEqual(status, 200)
             self.assertEqual(json.loads(resp_body)["state"]["alarms"]["custom_red_url"], "")
+
+            # NBP cuff state clamping, patient_type, display colors & trigger sync
+            status, _, resp_body = self._dispatch(
+                "PATCH",
+                "/api/sessions/SND101",
+                body={
+                    "nbp": {"sbp": 110, "dbp": 130, "measured_at": 1700000000000, "trigger_id": 2},
+                    "display": {
+                        "patient_type": "neonatal",
+                        "colors": {"spo2": "#FF8C1A", "ecg": "not-a-hex"},
+                    },
+                },
+            )
+            self.assertEqual(status, 200)
+            st_full = json.loads(resp_body)["state"]
+            nbp = st_full["nbp"]
+            self.assertEqual(nbp["sbp"], 110)
+            self.assertEqual(nbp["dbp"], 110)  # clamped <= sbp
+            self.assertEqual(nbp["trigger_id"], 2)
+            self.assertEqual(st_full["display"]["patient_type"], "neonatal")
+            self.assertEqual(st_full["display"]["colors"]["spo2"], "#ff8c1a")
+            self.assertEqual(st_full["display"]["colors"]["ecg"], "#18ff3c")  # invalid hex ignored
         finally:
             server.UPLOADS_DIR = old_uploads
+
+    def test_microwave_gradual_transition_add_time_and_override(self) -> None:
+        self._dispatch("POST", "/api/sessions", body={"session_id": "TREND1"})
+        self._dispatch("PATCH", "/api/sessions/TREND1", body={"vitals": {"spo2": 95, "hr": 70}})
+
+        # Tap +10 sec twice (microwave style -> ~20s total) targeting SpO2 85, HR 110
+        status, _, raw1 = self._dispatch(
+            "POST",
+            "/api/sessions/TREND1/transition",
+            body={"add_seconds": 10, "vitals": {"spo2": 85, "hr": 110}},
+        )
+        self.assertEqual(status, 200)
+        tr1 = json.loads(raw1)["transition"]
+        self.assertIsNotNone(tr1)
+        self.assertAlmostEqual(tr1["total_duration_ms"], 10000, delta=500)
+
+        status, _, raw2 = self._dispatch(
+            "POST",
+            "/api/sessions/TREND1/transition",
+            body={"add_seconds": 10, "vitals": {"spo2": 85, "hr": 110}},
+        )
+        self.assertEqual(status, 200)
+        tr2 = json.loads(raw2)["transition"]
+        self.assertIsNotNone(tr2)
+        self.assertGreaterEqual(tr2["total_duration_ms"], 19000)
+
+        # Halfway through the 20s ramp -> SpO2 should be 90 and HR should be 90
+        mid_ms = tr2["started_at"] + tr2["total_duration_ms"] // 2
+        self.store.step_transitions(at_ms=mid_ms)
+        st_mid = self.store.get_session("TREND1")
+        self.assertEqual(st_mid["vitals"]["spo2"], 90)
+        self.assertEqual(st_mid["vitals"]["hr"], 90)
+        self.assertIsNotNone(self.store.active_transition_info("TREND1"))
+
+        # Hitting Apply new settings (PATCH vitals) mid-ramp overrides delay immediately!
+        status, _, raw_override = self._dispatch(
+            "PATCH",
+            "/api/sessions/TREND1",
+            body={"vitals": {"spo2": 85, "hr": 110}},
+        )
+        self.assertEqual(status, 200)
+        env_ov = json.loads(raw_override)
+        self.assertIsNone(env_ov["transition"])
+        self.assertEqual(env_ov["state"]["vitals"]["spo2"], 85)
+        self.assertEqual(env_ov["state"]["vitals"]["hr"], 110)
+
+        # Cancel mid-ramp freezes at current interpolated value
+        self._dispatch(
+            "POST",
+            "/api/sessions/TREND1/transition",
+            body={"add_seconds": 30, "vitals": {"spo2": 99}},
+        )
+        tr3 = self.store.active_transition_info("TREND1")
+        self.store.step_transitions(at_ms=tr3["started_at"] + tr3["total_duration_ms"] // 2)
+        status, _, raw_cancel = self._dispatch(
+            "POST",
+            "/api/sessions/TREND1/transition",
+            body={"cancel": True},
+        )
+        self.assertEqual(status, 200)
+        env_c = json.loads(raw_cancel)
+        self.assertIsNone(env_c["transition"])
+        self.assertEqual(env_c["state"]["vitals"]["spo2"], 92)
 
 
 if __name__ == "__main__":

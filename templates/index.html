@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ResusSim Monitor — Simulation Patient Vitals Monitor</title>
+  <title>ResusSIMmonitor — Simulation Patient Vitals Monitor</title>
   <link rel="stylesheet" href="/static/css/styles.css" />
 </head>
 <body>
@@ -17,7 +17,7 @@
           </svg>
         </span>
         <span class="brand-text">
-          <span class="brand-title">ResusSim Monitor</span>
+          <span class="brand-title">ResusSIMmonitor</span>
           <span class="brand-sub">Simulation Patient Monitor</span>
         </span>
       </a>
@@ -46,7 +46,7 @@
               <polyline points="2 13 6 13 8.5 5 12 19 15 10 17.5 13 22 13"></polyline>
             </svg>
           </span>
-          ResusSim — Simulate patient vitals
+          ResusSIMmonitor — Simulate patient vitals
         </h1>
         <p class="hero-lead">
           An interactive patient vitals monitor for medical, nursing, and EMS simulation training.
@@ -65,23 +65,32 @@
         </div>
       </div>
 
-      <!-- Live animated mini-monitor preview -->
-      <div class="mini-monitor" aria-label="Live patient monitor preview">
+      <!-- Live animated Philips MP70 mini-monitor preview (waveforms left, vitals right) -->
+      <div class="mini-monitor" aria-label="Live Philips MP70 patient monitor preview">
         <div class="mini-row" style="color:var(--vital-ecg);">
-          <div class="mini-val"><span class="lbl">ECG bpm</span><span class="num">84</span></div>
           <canvas id="previewEcg" class="mini-canvas"></canvas>
+          <div class="mini-val"><span class="lbl">HR</span><span class="num">84</span></div>
         </div>
         <div class="mini-row" style="color:var(--vital-spo2);">
-          <div class="mini-val"><span class="lbl">SpO₂ %</span><span class="num">99</span></div>
           <canvas id="previewPleth" class="mini-canvas"></canvas>
+          <div class="mini-val"><span class="lbl">SpO₂ %</span><span class="num">99</span></div>
         </div>
         <div class="mini-row" style="color:var(--vital-bp);">
-          <div class="mini-val"><span class="lbl">BP mmHg</span><span class="num" style="font-size:1.12rem;">124/78</span></div>
           <canvas id="previewBp" class="mini-canvas"></canvas>
+          <div class="mini-val"><span class="lbl">ABP</span><span class="num" style="font-size:1.05rem;">124/78</span></div>
+        </div>
+        <div class="mini-row" style="color:var(--vital-resp);">
+          <canvas id="previewResp" class="mini-canvas"></canvas>
+          <div class="mini-val"><span class="lbl">RR</span><span class="num">16</span></div>
         </div>
         <div class="mini-row" style="color:var(--vital-etco2);">
-          <div class="mini-val"><span class="lbl">ETCO₂ mmHg</span><span class="num">38</span></div>
           <canvas id="previewEtco2" class="mini-canvas"></canvas>
+          <div class="mini-val"><span class="lbl">EtCO₂</span><span class="num">38</span></div>
+        </div>
+        <div class="mini-nbp-bar">
+          <span>NBP</span>
+          <strong>124/78 (93)</strong>
+          <small>mmHg</small>
         </div>
       </div>
     </section>

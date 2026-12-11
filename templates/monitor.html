@@ -3,164 +3,245 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Patient Monitor | ResusSim Monitor</title>
+  <title>Patient Monitor | ResusSIMmonitor</title>
   <link rel="stylesheet" href="/static/css/styles.css" />
 </head>
-<body class="monitor-page">
-  <nav class="navbar">
-    <div class="nav-left">
-      <button class="nav-menu-btn" id="navMenuBtn" aria-label="Toggle navigation">☰</button>
-      <a class="nav-brand" href="/" data-nav-href="/">
-        <span class="brand-icon" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00ff41" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="2 13 6 13 8.5 5 12 19 15 10 17.5 13 22 13"></polyline>
-          </svg>
-        </span>
-        <span class="brand-text">
-          <span class="brand-title">ResusSim Monitor</span>
-          <span class="brand-sub">Patient Monitor Display</span>
-        </span>
+<body class="monitor-page mp70-mode">
+  <!-- Philips-inspired Top Warm-Taupe Status Bar -->
+  <header class="mp70-topbar">
+    <div class="mp70-top-left">
+      <button class="nav-menu-btn mp70-menu-btn" id="navMenuBtn" aria-label="Toggle navigation">☰</button>
+      <a class="mp70-brand" href="/" data-nav-href="/">
+        <span class="mp70-brand-name">ResusSIMmonitor</span>
+        <span class="mp70-patient-tag" id="mp70PatientTag">Adult</span>
       </a>
-      <ul class="nav-links" id="navLinks">
-        <li><a href="/" data-nav-href="/">Home</a></li>
-        <li><a href="/control" data-nav-href="/control">Control vital signs</a></li>
-        <li><a href="/monitor" data-nav-href="/monitor" class="active">Display monitor</a></li>
-        <li><a href="/join">Change session ID</a></li>
-      </ul>
+      <span class="mp70-sep">|</span>
+      <span class="mp70-sid-pill" id="navSessionBadge" hidden></span>
+      <span class="conn-pill mp70-conn-pill" id="connPill"><span class="conn-dot"></span><span id="connText">Connecting…</span></span>
     </div>
-    <div class="nav-right">
-      <span class="nav-badge" id="navSessionBadge" hidden></span>
-      <span class="conn-pill" id="connPill"><span class="conn-dot"></span><span id="connText">Connecting…</span></span>
-      <span class="nav-clock" id="navClock"></span>
-    </div>
-  </nav>
 
-  <!-- Active Clinical Alarm Banner -->
-  <div class="alarm-banner" id="alarmBanner" hidden role="alert">
+    <div class="mp70-top-center">
+      <span class="mp70-datetime" id="mp70DateTime"></span>
+      <span class="mp70-clock-hidden" id="navClock" hidden></span>
+    </div>
+
+    <nav class="mp70-top-nav" id="navLinks">
+      <a href="/" data-nav-href="/">Home</a>
+      <a href="/control" data-nav-href="/control">Control</a>
+      <a href="/join">Session ID</a>
+    </nav>
+  </header>
+
+  <!-- Active Clinical Alarm Banner (Philips *** Red / ** Yellow style) -->
+  <div class="alarm-banner mp70-alarm-banner" id="alarmBanner" hidden role="alert">
     <div class="alarm-banner-pills" id="alarmBannerPills"></div>
     <div class="alarm-banner-actions">
-      <span id="bannerSilenceText" style="font-size:0.8rem;opacity:0.9;" hidden></span>
-      <button type="button" class="btn btn-sm btn-outline" style="border-color:rgba(255,255,255,0.45);color:#fff;" id="btnBannerSilence">
-        🔇 Silence 2 min
+      <span id="bannerSilenceText" style="font-size:0.8rem;opacity:0.95;" hidden></span>
+      <button type="button" class="btn btn-sm btn-outline" style="border-color:rgba(255,255,255,0.5);color:#fff;" id="btnBannerSilence">
+        🔇 Silence 2m
       </button>
-      <button type="button" class="btn btn-sm btn-outline" style="border-color:rgba(255,255,255,0.45);color:#fff;" id="btnBannerLimits">
+      <button type="button" class="btn btn-sm btn-outline" style="border-color:rgba(255,255,255,0.5);color:#fff;" id="btnBannerLimits">
         ⚙ Limits
       </button>
     </div>
   </div>
 
-  <div class="monitor-shell">
-    <div class="monitor-rows">
-      <!-- Row 1: ECG / Heart Rate -->
-      <div class="vital-row ecg">
-        <div class="vital-card" id="cardHr" title="Click to hide/show Heart Rate">
-          <div class="vital-header">
-            <span class="header-left">
-              <span>ECG bpm</span>
-              <span class="heart-dot" id="heartDot" aria-hidden="true">♥</span>
-            </span>
-            <span class="card-limits" id="limitsHr"></span>
-          </div>
-          <div class="vital-body">
-            <span class="vital-num" id="vsHr">60</span>
-          </div>
-          <div class="vital-footer">
-            <span id="ecgLeadLabel">Lead II</span>
-            <span class="card-alarm-badge" id="badgeHr" hidden></span>
-          </div>
-        </div>
-        <div class="waveform-box" id="waveBoxEcg" title="Click to hide/show ECG waveform">
+  <!-- Main Pure-Black Philips MP70 Clinical Viewport -->
+  <main class="mp70-screen">
+    <!-- 5 Stacked Rows: Waveforms LEFT-aligned, Large Numerics RIGHT-aligned -->
+    <section class="mp70-wave-grid" aria-label="Live physiological waveforms and vitals">
+      <!-- 1. ECG — Neon Green -->
+      <div class="mp70-row mp70-ecg">
+        <div class="mp70-wave-pane" id="waveBoxEcg" title="Click to hide/show ECG waveform">
+          <span class="mp70-wave-label" id="ecgLeadLabel">II</span>
           <canvas id="canvasEcg"></canvas>
         </div>
-      </div>
-
-      <!-- Row 2: SpO2 / Pleth -->
-      <div class="vital-row spo2">
-        <div class="vital-card" id="cardSpo2" title="Click to hide/show SpO2">
-          <div class="vital-header">
-            <span class="header-left"><span>SpO₂ %</span></span>
-            <span class="card-limits" id="limitsSpo2"></span>
+        <div class="mp70-vital-pane" id="cardHr" title="Click to hide/show Heart Rate">
+          <div class="mp70-vital-meta">
+            <div class="mp70-param-title">
+              <span>HR</span>
+              <span class="heart-dot" id="heartDot" aria-hidden="true">♥</span>
+            </div>
+            <div class="mp70-limits mp70-limits-tap" id="limitsHr" data-limit-param="hr" title="Tap to adjust HR alarm limits"></div>
+            <span class="card-alarm-badge" id="badgeHr" hidden></span>
           </div>
-          <div class="vital-body">
-            <span class="vital-num" id="vsSpo2">100</span>
-          </div>
-          <div class="vital-footer">
-            <span id="spo2FooterNote"></span>
-            <span class="card-alarm-badge" id="badgeSpo2" hidden></span>
+          <div class="mp70-vital-values">
+            <span class="mp70-big-num" id="vsHr">60</span>
           </div>
         </div>
-        <div class="waveform-box" id="waveBoxPleth" title="Click to hide/show Pleth waveform">
+      </div>
+
+      <!-- 2. SpO2 — Light Blue -->
+      <div class="mp70-row mp70-spo2">
+        <div class="mp70-wave-pane mp70-pleth-grid" id="waveBoxPleth" title="Click to hide/show SpO2 Pleth waveform">
+          <span class="mp70-wave-label">Pleth</span>
           <canvas id="canvasPleth"></canvas>
         </div>
-      </div>
-
-      <!-- Row 3: Blood Pressure / Arterial Line -->
-      <div class="vital-row bp">
-        <div class="vital-card" id="cardBp" title="Click to hide/show Blood Pressure">
-          <div class="vital-header">
-            <span class="header-left"><span>BP mmHg</span></span>
-            <span class="card-limits" id="limitsBp"></span>
+        <div class="mp70-vital-pane" id="cardSpo2" title="Click to hide/show SpO2">
+          <div class="mp70-vital-meta">
+            <div class="mp70-param-title">SpO₂ <small>%</small></div>
+            <div class="mp70-limits mp70-limits-tap" id="limitsSpo2" data-limit-param="spo2" title="Tap to adjust SpO2 alarm limits"></div>
+            <span class="mp70-sub-note" id="spo2FooterNote"></span>
+            <span class="card-alarm-badge" id="badgeSpo2" hidden></span>
           </div>
-          <div class="vital-body">
-            <span class="vital-num bp-num">
-              <span id="vsSbp">120</span> / <span id="vsDbp">80</span>
+          <div class="mp70-vital-values mp70-etco2-stack">
+            <span class="mp70-big-num" id="vsSpo2">100</span>
+            <span class="mp70-awrr" id="pulseCol" title="Pulse rate measured from SpO₂ Pleth waveform">
+              <span class="mp70-awrr-lbl">Pulse</span>
+              <span class="mp70-awrr-num" id="vsPulse">60</span>
             </span>
           </div>
-          <div class="vital-footer">
-            <span>MAP = <span id="vsMap">93</span></span>
-            <span class="card-alarm-badge" id="badgeBp" hidden></span>
-          </div>
         </div>
-        <div class="waveform-box" id="waveBoxBp" title="Click to hide/show BP waveform">
+      </div>
+
+      <!-- 3. ABP (Arterial Line BP) — Dark Red -->
+      <div class="mp70-row mp70-abp">
+        <div class="mp70-wave-pane mp70-abp-grid" id="waveBoxBp" title="Click to hide/show ABP waveform">
+          <span class="mp70-wave-label">ABP</span>
+          <span class="mp70-scale-tick top">150</span>
+          <span class="mp70-scale-tick mid">75</span>
+          <span class="mp70-scale-tick bot">0</span>
           <canvas id="canvasBp"></canvas>
         </div>
-      </div>
-
-      <!-- Row 4: ETCO2 / Respiratory Rate -->
-      <div class="vital-row etco2">
-        <div class="vital-card" id="cardEtco2" title="Click to hide/show ETCO2 / RR">
-          <div class="vital-header">
-            <span class="header-left"><span>ETCO₂ <span id="etco2UnitsLabel">mmHg</span></span></span>
-            <span class="card-limits" id="limitsEtco2"></span>
+        <div class="mp70-vital-pane" id="cardBp" title="Click to hide/show Arterial BP">
+          <div class="mp70-vital-meta">
+            <div class="mp70-param-title">ABP <small>mmHg</small></div>
+            <div class="mp70-limits mp70-limits-multi mp70-limits-tap" id="limitsBp" data-limit-param="sbp" title="Tap to adjust BP alarm limits"></div>
+            <span class="card-alarm-badge" id="badgeBp" hidden></span>
           </div>
-          <div class="vital-body">
-            <span class="vital-num" id="vsEtco2">38</span>
-            <span class="vital-sub-num" id="rrWrap">
-              <span class="vital-sub-label">RR</span>
-              <span id="vsRr">14</span>
+          <div class="mp70-vital-values mp70-bp-stack">
+            <span class="mp70-big-num mp70-bp-num">
+              <span id="vsSbp">120</span>/<span id="vsDbp">80</span>
             </span>
-          </div>
-          <div class="vital-footer">
-            <span id="etco2FooterNote"></span>
-            <span class="card-alarm-badge" id="badgeEtco2" hidden></span>
+            <span class="mp70-map-paren">(<span id="vsMap">93</span>)</span>
           </div>
         </div>
-        <div class="waveform-box" id="waveBoxEtco2" title="Click to hide/show ETCO2 waveform">
+      </div>
+
+      <!-- 4. RR derived from ECG — Yellow -->
+      <div class="mp70-row mp70-resp">
+        <div class="mp70-wave-pane" id="waveBoxResp" title="Click to hide/show ECG Resp waveform">
+          <span class="mp70-wave-label">Resp</span>
+          <canvas id="canvasResp"></canvas>
+        </div>
+        <div class="mp70-vital-pane" id="cardRr" title="Click to hide/show Respiratory Rate">
+          <div class="mp70-vital-meta">
+            <div class="mp70-param-title">RR <small>/min</small></div>
+            <div class="mp70-limits mp70-limits-tap" id="limitsRr" data-limit-param="rr" title="Tap to adjust RR alarm limits"></div>
+            <span class="card-alarm-badge" id="badgeRr" hidden></span>
+          </div>
+          <div class="mp70-vital-values" id="rrWrap">
+            <span class="mp70-big-num" id="vsRr">14</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. EtCO2 — White -->
+      <div class="mp70-row mp70-etco2">
+        <div class="mp70-wave-pane" id="waveBoxEtco2" title="Click to hide/show EtCO2 waveform">
+          <span class="mp70-wave-label">EtCO₂ <small id="etco2WaveUnit">mmHg</small></span>
           <canvas id="canvasEtco2"></canvas>
         </div>
+        <div class="mp70-vital-pane" id="cardEtco2" title="Click to hide/show EtCO2">
+          <div class="mp70-vital-meta">
+            <div class="mp70-param-title">EtCO₂ <small id="etco2UnitsLabel">mmHg</small></div>
+            <div class="mp70-limits mp70-limits-tap" id="limitsEtco2" data-limit-param="etco2" title="Tap to adjust EtCO2 alarm limits"></div>
+            <span class="card-alarm-badge" id="badgeEtco2" hidden></span>
+          </div>
+          <div class="mp70-vital-values mp70-etco2-stack">
+            <span class="mp70-big-num" id="vsEtco2">38</span>
+            <span class="mp70-awrr" id="awrrWrap" title="Airway Respiratory Rate measured from EtCO₂ waveform">
+              <span class="mp70-awrr-lbl">awRR</span>
+              <span class="mp70-awrr-num" id="vsAwrr">14</span>
+            </span>
+          </div>
+        </div>
       </div>
-    </div>
+    </section>
 
-    <!-- Bottom Controls Bar -->
-    <div class="monitor-bottom-bar">
-      <div class="audio-controls">
-        <button type="button" class="icon-btn" id="btnVolumeToggle" title="Click to enable/mute monitor audio">
+    <!-- Bottom-Left Non-Invasive / Cuff BP (Pink/Purple) + Audio Controls -->
+    <section class="mp70-nbp-strip" aria-label="Non-invasive Cuff Blood Pressure">
+      <div class="mp70-nbp-left">
+        <div class="mp70-nbp-panel" id="cardNbp" title="Click to hide/show NBP reading">
+          <div class="mp70-nbp-header">
+            <span class="mp70-nbp-title">NBP</span>
+            <span class="mp70-nbp-mode">Manual · mmHg</span>
+            <span class="mp70-nbp-time" id="nbpTimeLabel">Baseline</span>
+            <span class="card-alarm-badge" id="badgeNbp" hidden></span>
+          </div>
+
+          <div class="mp70-nbp-readout-row">
+            <div class="mp70-limits mp70-nbp-limits mp70-limits-tap" id="limitsNbp" data-limit-param="sbp" title="Tap to adjust BP alarm limits"></div>
+
+            <!-- Last captured Cuff BP value -->
+            <div class="mp70-nbp-values" id="nbpValuesWrap">
+              <span class="mp70-nbp-num">
+                <span id="nbpSbp">120</span>/<span id="nbpDbp">80</span>
+              </span>
+              <span class="mp70-nbp-map">(<span id="nbpMap">93</span>)</span>
+            </div>
+
+            <!-- Active Cuff Inflation / Deflation Gauge -->
+            <div class="mp70-nbp-cuff-progress" id="nbpProgressWrap" hidden>
+              <div class="nbp-pressure-line">
+                <span id="nbpPhaseText">Inflating cuff…</span>
+                <strong id="nbpLivePressure">0 mmHg</strong>
+              </div>
+              <div class="nbp-bar-track">
+                <div class="nbp-bar-fill" id="nbpBarFill"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Side of NBP Strip: Audio Volume & Hint -->
+      <div class="mp70-audio-cluster">
+        <button type="button" class="icon-btn mp70-vol-btn" id="btnVolumeToggle" title="Click to enable/mute monitor audio">
           <span id="volumeIcon">🔇</span>
         </button>
         <input type="range" id="volumeSlider" class="volume-slider" min="0" max="1" step="0.02" value="0" aria-label="Monitor volume" />
-        <button type="button" class="icon-btn" id="btnAlarmBell" title="Pause audible alarms for 2 minutes (or resume)">
-          <span id="alarmBellIcon">🔔</span>
-          <span id="alarmBellText">Alarms On</span>
-        </button>
-        <span class="audio-hint" id="audioHint">Click 🔇 to enable beeps &amp; alarm tones</span>
+        <span class="audio-hint" id="audioHint">Click 🔇 for QRS beeps &amp; alarms</span>
       </div>
+    </section>
 
-      <div class="bottom-actions">
-        <button type="button" class="btn btn-sm" id="btnToggleQr">👁 Show / Hide ID</button>
-        <button type="button" class="btn btn-sm btn-primary" id="btnOpenAlarms">🔔 Alarm Limits</button>
-        <button type="button" class="btn btn-sm" id="btnOpenDisplay">⚙ Display Settings</button>
-      </div>
-    </div>
+    <!-- Bottom Philips-Style Softkey Bar -->
+    <footer class="mp70-softkey-bar" aria-label="Monitor softkeys">
+      <button type="button" class="mp70-softkey mp70-key-amber" id="btnAlarmBell" title="Silence audible alarms for 2 minutes (or resume)">
+        <span class="sk-icon" id="alarmBellIcon">🔔</span>
+        <span class="sk-label" id="alarmBellText">Silence</span>
+      </button>
+      <button type="button" class="mp70-softkey" id="btnStartNbp" title="Trigger a new Non-Invasive Blood Pressure cuff measurement">
+        <span class="sk-icon" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="6" width="13" height="10" rx="2.5"></rect>
+            <path d="M16 11h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-6"></path>
+            <circle cx="9.5" cy="11" r="2"></circle>
+          </svg>
+        </span>
+        <span class="sk-label" id="nbpBtnLabel">Start NIBP</span>
+      </button>
+      <button type="button" class="mp70-softkey" id="btnOpenAlarms">
+        <span class="sk-icon">⇕</span>
+        <span class="sk-label">Alarm Limits</span>
+      </button>
+      <button type="button" class="mp70-softkey" id="btnToggleQr">
+        <span class="sk-icon">⊞</span>
+        <span class="sk-label">Session QR</span>
+      </button>
+      <button type="button" class="mp70-softkey" id="btnOpenDisplay">
+        <span class="sk-icon">⚙</span>
+        <span class="sk-label">Display Setup</span>
+      </button>
+      <button type="button" class="mp70-softkey" id="btnSoftkeyFullscreen">
+        <span class="sk-icon">⛶</span>
+        <span class="sk-label">Full Screen</span>
+      </button>
+      <a class="mp70-softkey mp70-key-blue" id="btnSoftkeyControl" href="/control" data-nav-href="/control">
+        <span class="sk-icon">🎛</span>
+        <span class="sk-label">Controller</span>
+      </a>
+    </footer>
 
     <!-- Collapsible Session ID & QR Code Card -->
     <div class="qr-card" id="monitorQrCard" hidden>
@@ -169,7 +250,7 @@
           Current session ID: <span class="qr-sid-code" data-session-id>—</span>
         </div>
         <p class="qr-desc">
-          Scan from another device to control these vital signs and alarm limits remotely.
+          Scan from another device to control these vital signs, trigger NBP cuff readings, and edit alarm limits remotely.
         </p>
         <div class="qr-url-line" data-join-url>Loading…</div>
         <div class="qr-actions">
@@ -189,7 +270,7 @@
         <img data-qr-img alt="Session QR code" />
       </div>
     </div>
-  </div>
+  </main>
 
   <!-- Shared Drawer Backdrop -->
   <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
@@ -197,35 +278,47 @@
   <!-- Display Settings Drawer -->
   <aside class="drawer" id="displayDrawer" hidden aria-label="Display Settings">
     <div class="drawer-header">
-      <h2>⚙ Display Settings</h2>
+      <h2>⚙ Display Setup</h2>
       <button type="button" class="drawer-close" data-close-drawers aria-label="Close">×</button>
     </div>
     <div class="drawer-body">
       <div class="drawer-section">
         <h3>Show / hide vitals and waveforms</h3>
-        <p class="help">Toggle visibility individually, or click directly on any vital card or waveform on the monitor.</p>
+        <p class="help">Toggle channels individually, or click directly on any vital numeric or waveform on screen.</p>
         <div class="toggle-grid-2" id="visibilityGrid">
-          <button type="button" class="btn btn-sm btn-active" data-vis="cardHr">Heart Rate</button>
+          <button type="button" class="btn btn-sm btn-active" data-vis="cardHr">Heart Rate (HR)</button>
           <button type="button" class="btn btn-sm btn-active" data-vis="waveBoxEcg">ECG waveform</button>
           <button type="button" class="btn btn-sm btn-active" data-vis="cardSpo2">SpO₂</button>
           <button type="button" class="btn btn-sm btn-active" data-vis="waveBoxPleth">Pleth waveform</button>
-          <button type="button" class="btn btn-sm btn-active" data-vis="cardBp">Blood Pressure</button>
-          <button type="button" class="btn btn-sm btn-active" data-vis="waveBoxBp">BP waveform</button>
-          <button type="button" class="btn btn-sm btn-active" data-vis="cardEtco2">ETCO₂ / RR</button>
-          <button type="button" class="btn btn-sm btn-active" data-vis="waveBoxEtco2">ETCO₂ waveform</button>
+          <button type="button" class="btn btn-sm btn-active" data-vis="cardBp">ABP (Arterial)</button>
+          <button type="button" class="btn btn-sm btn-active" data-vis="waveBoxBp">ABP waveform</button>
+          <button type="button" class="btn btn-sm btn-active" data-vis="cardRr">Resp Rate (RR)</button>
+          <button type="button" class="btn btn-sm btn-active" data-vis="waveBoxResp">Resp waveform</button>
+          <button type="button" class="btn btn-sm btn-active" data-vis="cardEtco2">EtCO₂</button>
+          <button type="button" class="btn btn-sm btn-active" data-vis="waveBoxEtco2">EtCO₂ waveform</button>
+          <button type="button" class="btn btn-sm btn-active" data-vis="cardNbp" style="grid-column:span 2;">NBP (Cuff BP)</button>
         </div>
         <div class="btn-group-row" style="margin-top:0.55rem;">
           <button type="button" class="btn btn-sm btn-outline" id="btnShowAll">Show all</button>
-          <button type="button" class="btn btn-sm btn-outline" id="btnShowBasic">Basic monitoring</button>
+          <button type="button" class="btn btn-sm btn-outline" id="btnShowBasic">No Art Line (Basic)</button>
           <button type="button" class="btn btn-sm btn-outline" id="btnHideAll">Hide all</button>
         </div>
       </div>
 
       <div class="drawer-section">
-        <h3>ETCO₂ units</h3>
+        <div class="color-picker-hdr">
+          <h3>Waveform &amp; vital colors</h3>
+          <button type="button" class="btn btn-sm btn-outline" id="btnResetColors">Reset defaults</button>
+        </div>
+        <p class="help">Changing a channel updates both its vital readout and waveform together across all connected devices.</p>
+        <div class="color-picker-list" id="monitorColorPicker"></div>
+      </div>
+
+      <div class="drawer-section">
+        <h3>EtCO₂ units</h3>
         <div class="btn-group-row">
-          <button type="button" class="btn btn-sm" id="btnUnitKpa">kPa</button>
           <button type="button" class="btn btn-sm" id="btnUnitMmhg">mmHg</button>
+          <button type="button" class="btn btn-sm" id="btnUnitKpa">kPa</button>
         </div>
       </div>
 
@@ -241,11 +334,11 @@
         <h3>Monitor options</h3>
         <label class="switch-label" style="margin-bottom:0.55rem;">
           <input type="checkbox" id="chkShowCardLimits" checked />
-          <span>Show high / low alarm limits on vital cards</span>
+          <span>Show high / low alarm limits beside vitals</span>
         </label>
         <label class="switch-label">
           <input type="checkbox" id="chkShowRhythmName" />
-          <span>Show rhythm name in ECG footer</span>
+          <span>Show rhythm name beside Lead II</span>
         </label>
       </div>
 
@@ -266,85 +359,194 @@
     </div>
   </aside>
 
-  <!-- Alarm Limits Drawer (synced across Monitor & Controller) -->
-  <aside class="drawer" id="alarmDrawer" hidden aria-label="Alarm Limits">
-    <div class="drawer-header">
-      <h2>🔔 High / Low Alarm Limits</h2>
-      <button type="button" class="drawer-close" data-close-drawers aria-label="Close">×</button>
+  <!-- Touch-Screen Alarm Limits & Audio Modal (Philips MP70 Touch UI) -->
+  <section class="touch-modal" id="alarmDrawer" hidden role="dialog" aria-modal="true" aria-label="Touch Alarm Limits">
+    <div class="touch-modal-header">
+      <div class="touch-header-left">
+        <h2>🔔 Alarm Limits</h2>
+        <div class="touch-tabs" role="tablist">
+          <button type="button" class="touch-tab active" id="tabAlarmLimits" role="tab" aria-selected="true">⇕ Limits</button>
+          <button type="button" class="touch-tab" id="tabAlarmAudio" role="tab" aria-selected="false">🔊 Audio &amp; Options</button>
+        </div>
+      </div>
+      <button type="button" class="touch-close-btn" data-close-drawers aria-label="Close Alarm Limits">✕</button>
     </div>
-    <div class="drawer-body">
-      <div class="drawer-section">
-        <p class="help">
-          Changes sync immediately to all connected devices. Alarms trigger when a parameter falls
-          <strong>below Low</strong> or rises <strong>above High</strong>.
-        </p>
-        <div class="alarm-presets-row">
-          <button type="button" class="btn btn-sm btn-outline" data-alarm-profile="adult">Adult Default</button>
-          <button type="button" class="btn btn-sm btn-outline" data-alarm-profile="copd">COPD (88–92%)</button>
-          <button type="button" class="btn btn-sm btn-outline" data-alarm-profile="pediatric">Pediatric</button>
-          <button type="button" class="btn btn-sm btn-outline" id="monEnableAllAlarms">All On</button>
-          <button type="button" class="btn btn-sm btn-outline" id="monDisableAllAlarms">All Off</button>
-        </div>
 
-        <div class="alarm-head-row">
-          <span>On</span>
-          <span>Parameter</span>
-          <span style="text-align:center;">Low</span>
-          <span style="text-align:center;">High</span>
-          <span style="text-align:center;">Status</span>
-        </div>
-        <div class="alarm-table" id="monitorAlarmRows"></div>
+    <!-- Tab 1: Touch Parameter Selector + Giant Stepper/Slider Pad -->
+    <div class="touch-modal-body" id="panelAlarmLimits">
+      <!-- Quick Profiles Strip -->
+      <div class="touch-presets-strip">
+        <button type="button" class="touch-chip" data-alarm-profile="adult">Adult Default</button>
+        <button type="button" class="touch-chip" data-alarm-profile="copd">COPD (88–92%)</button>
+        <button type="button" class="touch-chip" data-alarm-profile="pediatric">Pediatric</button>
+        <button type="button" class="touch-chip" data-alarm-profile="neonatal">Neonatal</button>
+        <button type="button" class="touch-chip" id="monEnableAllAlarms">All ON</button>
+        <button type="button" class="touch-chip" id="monDisableAllAlarms">All OFF</button>
+      </div>
 
-        <div class="alarm-extra-row">
-          <label class="switch-label">
-            <input type="checkbox" id="monArrestAlarmChk" checked />
-            <span>Cardiac arrest alarm (Asystole / VF / pVT / PEA)</span>
-          </label>
-          <label class="switch-label">
-            <input type="checkbox" id="monRedForAllChk" />
-            <span>Use Philips Red Alarm tone for all limit breaches</span>
-          </label>
-          <label class="switch-label">
-            <input type="checkbox" id="monMuteAlarmsChk" />
-            <span>Mute all alarm audio (visual alerts remain)</span>
-          </label>
-        </div>
+      <!-- 7 Parameter Touch Tiles -->
+      <div class="touch-param-grid" id="touchParamGrid" role="listbox" aria-label="Select parameter to adjust"></div>
 
-        <div class="sound-box">
-          <h3>🔊 Alarm Sound (Philips IntelliVue MP30)</h3>
-          <select id="monSoundProfileSelect" class="sound-select" aria-label="Alarm sound profile"></select>
-          <div class="btn-group-row">
-            <button type="button" class="btn btn-sm btn-danger" id="btnTestRedAlarm">▶ Test Red Alarm</button>
-            <button type="button" class="btn btn-sm btn-amber" id="btnTestYellowAlarm">▶ Test Yellow Alarm</button>
+      <!-- Giant Touch Adjuster for Selected Parameter -->
+      <div class="touch-adjuster" id="touchAdjuster">
+        <div class="touch-adj-top">
+          <div class="touch-adj-title-wrap">
+            <span class="touch-adj-title" id="adjParamTitle">Heart Rate</span>
+            <span class="touch-adj-live" id="adjLiveValue">Current: 60 bpm</span>
           </div>
-          <div class="sound-upload-row">
-            <div class="upload-slot">
-              <div class="upload-slot-top">
-                <strong style="color:#fca5a5;">Custom Red Clip</strong>
-                <button type="button" class="btn btn-sm btn-outline" id="btnClearRedAudio" hidden style="padding:0.12rem 0.38rem;font-size:0.7rem;">Clear</button>
-              </div>
-              <span class="upload-status" id="monRedAudioStatus">Using built-in MP30</span>
-              <input type="file" id="monUploadRedAudio" accept="audio/*" hidden />
-              <button type="button" class="btn btn-sm btn-outline" id="btnUploadRedAudio">Upload MP3/WAV</button>
+          <button type="button" class="touch-toggle-pill on" id="adjEnableBtn" aria-pressed="true">
+            <span class="toggle-dot"></span>
+            <span id="adjEnableText">ALARM ON</span>
+          </button>
+        </div>
+
+        <!-- Visual Safe-Zone Range Indicator -->
+        <div class="touch-range-vis" aria-hidden="true">
+          <div class="touch-range-track">
+            <div class="touch-range-safe" id="adjSafeBand"></div>
+            <div class="touch-range-live-marker" id="adjLiveMarker" title="Current live value"></div>
+          </div>
+          <div class="touch-range-endpoints">
+            <span id="adjMinScale">0</span>
+            <span id="adjSafeCaption">Safe zone: 50 – 120 bpm</span>
+            <span id="adjMaxScale">250</span>
+          </div>
+        </div>
+
+        <!-- Side-by-side Giant LOW and HIGH Touch Controls -->
+        <div class="touch-lh-grid">
+          <!-- LOW LIMIT -->
+          <div class="touch-limit-card" id="touchLowCard">
+            <div class="touch-limit-hdr">
+              <span class="touch-limit-lbl">▼ LOW LIMIT</span>
+              <span class="touch-limit-hint">Tap number for keypad</span>
             </div>
-            <div class="upload-slot">
-              <div class="upload-slot-top">
-                <strong style="color:#fde68a;">Custom Yellow Clip</strong>
-                <button type="button" class="btn btn-sm btn-outline" id="btnClearYellowAudio" hidden style="padding:0.12rem 0.38rem;font-size:0.7rem;">Clear</button>
-              </div>
-              <span class="upload-status" id="monYellowAudioStatus">Using built-in MP30</span>
-              <input type="file" id="monUploadYellowAudio" accept="audio/*" hidden />
-              <button type="button" class="btn btn-sm btn-outline" id="btnUploadYellowAudio">Upload MP3/WAV</button>
+            <button type="button" class="touch-value-btn" id="adjLowValBtn" title="Tap to enter exact Low limit">
+              <span id="adjLowValText">50</span>
+              <small id="adjLowUnit">bpm</small>
+            </button>
+            <div class="touch-stepper-row">
+              <button type="button" class="touch-step-btn coarse" id="adjLowMinusCoarse">−10</button>
+              <button type="button" class="touch-step-btn fine" id="adjLowMinusFine">−</button>
+              <button type="button" class="touch-step-btn fine" id="adjLowPlusFine">+</button>
+              <button type="button" class="touch-step-btn coarse" id="adjLowPlusCoarse">+10</button>
             </div>
+            <input type="range" class="touch-slider" id="adjLowSlider" min="0" max="250" step="1" value="50" aria-label="Low alarm limit slider" />
+          </div>
+
+          <!-- HIGH LIMIT -->
+          <div class="touch-limit-card" id="touchHighCard">
+            <div class="touch-limit-hdr">
+              <span class="touch-limit-lbl">▲ HIGH LIMIT</span>
+              <span class="touch-limit-hint">Tap number for keypad</span>
+            </div>
+            <button type="button" class="touch-value-btn" id="adjHighValBtn" title="Tap to enter exact High limit">
+              <span id="adjHighValText">120</span>
+              <small id="adjHighUnit">bpm</small>
+            </button>
+            <div class="touch-stepper-row">
+              <button type="button" class="touch-step-btn coarse" id="adjHighMinusCoarse">−10</button>
+              <button type="button" class="touch-step-btn fine" id="adjHighMinusFine">−</button>
+              <button type="button" class="touch-step-btn fine" id="adjHighPlusFine">+</button>
+              <button type="button" class="touch-step-btn coarse" id="adjHighPlusCoarse">+10</button>
+            </div>
+            <input type="range" class="touch-slider" id="adjHighSlider" min="0" max="250" step="1" value="120" aria-label="High alarm limit slider" />
           </div>
         </div>
       </div>
-
-      <button type="button" class="btn btn-primary" style="width:100%;" id="btnSaveMonitorAlarms">
-        Save &amp; Sync Alarm Limits
-      </button>
     </div>
-  </aside>
+
+    <!-- Tab 2: Alarm Audio & Clinical Options -->
+    <div class="touch-modal-body" id="panelAlarmAudio" hidden>
+      <div class="touch-audio-toggles">
+        <label class="touch-switch-card">
+          <input type="checkbox" id="monArrestAlarmChk" checked />
+          <div>
+            <strong>Cardiac Arrest Alarm</strong>
+            <small>Immediate Red Alarm on Asystole, VF, pVT, or PEA</small>
+          </div>
+        </label>
+        <label class="touch-switch-card">
+          <input type="checkbox" id="monRedForAllChk" />
+          <div>
+            <strong>Philips Red Alarm for All Breaches</strong>
+            <small>Sound high-priority 960 Hz Red Alarm on every limit violation</small>
+          </div>
+        </label>
+        <label class="touch-switch-card">
+          <input type="checkbox" id="monMuteAlarmsChk" />
+          <div>
+            <strong>Mute All Alarm Audio</strong>
+            <small>Visual flashing alerts remain active on screen</small>
+          </div>
+        </label>
+      </div>
+
+      <div class="sound-box" style="margin-top:0;padding-top:0.2rem;border-top:none;">
+        <h3>🔊 Alarm Sound Profile (Philips IntelliVue MP30/MP70)</h3>
+        <select id="monSoundProfileSelect" class="sound-select touch-sound-select" aria-label="Alarm sound profile"></select>
+        <div class="btn-group-row">
+          <button type="button" class="btn btn-danger touch-action-btn" id="btnTestRedAlarm">▶ Test Red Alarm</button>
+          <button type="button" class="btn btn-amber touch-action-btn" id="btnTestYellowAlarm">▶ Test Yellow Alarm</button>
+        </div>
+        <div class="sound-upload-row">
+          <div class="upload-slot">
+            <div class="upload-slot-top">
+              <strong style="color:#fca5a5;">Custom Red Clip</strong>
+              <button type="button" class="btn btn-sm btn-outline" id="btnClearRedAudio" hidden style="padding:0.18rem 0.48rem;font-size:0.74rem;">Clear</button>
+            </div>
+            <span class="upload-status" id="monRedAudioStatus">Using built-in Philips</span>
+            <input type="file" id="monUploadRedAudio" accept="audio/*" hidden />
+            <button type="button" class="btn btn-outline touch-action-btn" id="btnUploadRedAudio">Upload MP3 / WAV</button>
+          </div>
+          <div class="upload-slot">
+            <div class="upload-slot-top">
+              <strong style="color:#fde68a;">Custom Yellow Clip</strong>
+              <button type="button" class="btn btn-sm btn-outline" id="btnClearYellowAudio" hidden style="padding:0.18rem 0.48rem;font-size:0.74rem;">Clear</button>
+            </div>
+            <span class="upload-status" id="monYellowAudioStatus">Using built-in Philips</span>
+            <input type="file" id="monUploadYellowAudio" accept="audio/*" hidden />
+            <button type="button" class="btn btn-outline touch-action-btn" id="btnUploadYellowAudio">Upload MP3 / WAV</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Built-In Touch Numpad Overlay (zero OS keyboard popups) -->
+    <div class="touch-numpad-overlay" id="touchNumpadOverlay" hidden>
+      <div class="touch-numpad-card">
+        <div class="touch-numpad-hdr">
+          <span id="numpadTitle">Set HR Low Limit</span>
+          <span class="touch-numpad-range" id="numpadRangeHint">0 – 250</span>
+        </div>
+        <div class="touch-numpad-display" id="numpadDisplay">50</div>
+        <div class="touch-numpad-grid">
+          <button type="button" class="np-key" data-np="7">7</button>
+          <button type="button" class="np-key" data-np="8">8</button>
+          <button type="button" class="np-key" data-np="9">9</button>
+          <button type="button" class="np-key" data-np="4">4</button>
+          <button type="button" class="np-key" data-np="5">5</button>
+          <button type="button" class="np-key" data-np="6">6</button>
+          <button type="button" class="np-key" data-np="1">1</button>
+          <button type="button" class="np-key" data-np="2">2</button>
+          <button type="button" class="np-key" data-np="3">3</button>
+          <button type="button" class="np-key np-fn" id="npDotBtn" data-np=".">.</button>
+          <button type="button" class="np-key" data-np="0">0</button>
+          <button type="button" class="np-key np-fn" data-np="back">⌫</button>
+        </div>
+        <div class="touch-numpad-actions">
+          <button type="button" class="btn btn-outline touch-action-btn" id="npCancelBtn">Cancel</button>
+          <button type="button" class="btn btn-outline touch-action-btn" id="npClearBtn">Clear</button>
+          <button type="button" class="btn btn-teal touch-action-btn" id="npConfirmBtn">✓ Set Value</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="touch-modal-footer">
+      <span class="touch-sync-note" id="touchSyncNote">Changes sync live to all connected devices</span>
+      <button type="button" class="btn btn-primary touch-done-btn" id="btnSaveMonitorAlarms">✓ Done</button>
+    </div>
+  </section>
 
   <div class="toast" id="toast"></div>
 

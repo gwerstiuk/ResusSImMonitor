@@ -110,8 +110,28 @@ DEFAULT_ALARMS: dict[str, Any] = {
     "custom_yellow_url": "",
 }
 
+DEFAULT_COLORS: dict[str, str] = {
+    "ecg": "#18ff3c",
+    "spo2": "#3ae8ff",
+    "abp": "#d92626",
+    "resp": "#ffd426",
+    "etco2": "#f8fafc",
+    "nbp": "#e066ff",
+}
+
+HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+
 DEFAULT_DISPLAY: dict[str, Any] = {
     "etco2_units": "mmHg",  # "mmHg" or "kPa"
+    "patient_type": "adult",  # "adult" | "pediatric" | "neonatal"
+    "colors": copy.deepcopy(DEFAULT_COLORS),
+}
+
+DEFAULT_NBP: dict[str, Any] = {
+    "sbp": 120,
+    "dbp": 80,
+    "measured_at": 0,
+    "trigger_id": 0,
 }
 
 ALARM_LIMIT_BOUNDS: dict[str, tuple[float, float, bool]] = {
@@ -150,6 +170,7 @@ def default_state() -> dict[str, Any]:
         "vitals": copy.deepcopy(DEFAULT_VITALS),
         "alarms": copy.deepcopy(DEFAULT_ALARMS),
         "display": copy.deepcopy(DEFAULT_DISPLAY),
+        "nbp": copy.deepcopy(DEFAULT_NBP),
         "updated_at": now_ms(),
         "version": 1,
     }
@@ -274,6 +295,40 @@ def sanitize_state_patch(current: dict[str, Any], patch: dict[str, Any]) -> dict
         d_out = updated["display"]
         if d_in.get("etco2_units") in ("kPa", "mmHg"):
             d_out["etco2_units"] = d_in["etco2_units"]
+        if d_in.get("patient_type") in ("adult", "pediatric", "neonatal"):
+            d_out["patient_type"] = d_in["patient_type"]
+        if isinstance(d_in.get("colors"), dict):
+            c_out = d_out.setdefault("colors", copy.deepcopy(DEFAULT_COLORS))
+            for ch_key in DEFAULT_COLORS:
+                raw_hex = d_in["colors"].get(ch_key)
+                if isinstance(raw_hex, str) and HEX_COLOR_RE.match(raw_hex.strip()):
+                    c_out[ch_key] = raw_hex.strip().lower()
+
+    if isinstance(patch.get("nbp"), dict):
+        n_in = patch["nbp"]
+        n_out = updated["nbp"]
+        if "sbp" in n_in:
+            try:
+                n_out["sbp"] = int(round(clamp(float(n_in["sbp"]), 0, 250)))
+            except (TypeError, ValueError):
+                pass
+        if "dbp" in n_in:
+            try:
+                n_out["dbp"] = int(round(clamp(float(n_in["dbp"]), 0, 250)))
+            except (TypeError, ValueError):
+                pass
+        if n_out["sbp"] > 0 and n_out["dbp"] > n_out["sbp"]:
+            n_out["dbp"] = n_out["sbp"]
+        if "measured_at" in n_in:
+            try:
+                n_out["measured_at"] = max(0, int(n_in["measured_at"]))
+            except (TypeError, ValueError):
+                pass
+        if "trigger_id" in n_in:
+            try:
+                n_out["trigger_id"] = max(0, int(n_in["trigger_id"]))
+            except (TypeError, ValueError):
+                pass
 
     updated["updated_at"] = now_ms()
     updated["version"] = int(current.get("version", 0)) + 1
@@ -281,14 +336,23 @@ def sanitize_state_patch(current: dict[str, Any], patch: dict[str, Any]) -> dict
 
 
 class SessionStore:
-    """Thread-safe SQLite session store + SSE real-time pub/sub broker."""
+    """Thread-safe SQLite session store + SSE real-time pub/sub broker + gradual transitions."""
 
     def __init__(self, db_path: Path) -> None:
         self._db_path = db_path
         self._lock = threading.RLock()
         self._subscribers: dict[str, dict[int, tuple[queue.Queue[str], str]]] = {}
+        self._transitions: dict[str, dict[str, Any]] = {}
         self._next_sub_id = 1
+        self._stop_event = threading.Event()
         self._init_db()
+        self._transition_thread = threading.Thread(
+            target=self._transition_loop, name="transition-worker", daemon=True
+        )
+        self._transition_thread.start()
+
+    def close(self) -> None:
+        self._stop_event.set()
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(str(self._db_path), timeout=10)
@@ -312,9 +376,17 @@ class SessionStore:
 
     def _merge_missing_defaults(self, state: dict[str, Any]) -> dict[str, Any]:
         base = default_state()
-        for section in ("vitals", "display"):
+        for section in ("vitals", "display", "nbp"):
             if isinstance(state.get(section), dict):
-                base[section].update(state[section])
+                if section == "display":
+                    d_in = state["display"]
+                    for dk, dv in d_in.items():
+                        if dk == "colors" and isinstance(dv, dict):
+                            base["display"]["colors"].update(dv)
+                        elif dk in ("etco2_units", "patient_type"):
+                            base["display"][dk] = dv
+                else:
+                    base[section].update(state[section])
         if isinstance(state.get("alarms"), dict):
             for k, v in state["alarms"].items():
                 if k in ALARM_LIMIT_BOUNDS and isinstance(v, dict):
@@ -369,9 +441,14 @@ class SessionStore:
                 return state
             return None
 
-    def update_session(self, session_id: str, patch: dict[str, Any]) -> dict[str, Any]:
+    def update_session(
+        self, session_id: str, patch: dict[str, Any], *, _from_transition: bool = False
+    ) -> dict[str, Any]:
         sid = normalize_session_id(session_id)
         with self._lock:
+            # Explicit vitals updates (e.g. Apply new settings / Quick preset) override any active trend
+            if not _from_transition and isinstance(patch.get("vitals"), dict):
+                self._transitions.pop(sid, None)
             current = self.get_session(sid, create_if_missing=True)
             assert current is not None
             updated = sanitize_state_patch(current, patch)
@@ -383,6 +460,110 @@ class SessionStore:
                 conn.commit()
         self.broadcast(sid, "state", self.envelope(sid, updated))
         return updated
+
+    def start_or_extend_transition(
+        self, session_id: str, add_seconds: float, target_vitals_patch: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Microwave-style gradual transition: starts a ramp or adds time onto an active ramp."""
+        sid = normalize_session_id(session_id)
+        add_ms = int(round(clamp(float(add_seconds), 1.0, 1800.0) * 1000))
+        with self._lock:
+            current = self.get_session(sid, create_if_missing=True)
+            assert current is not None
+            target_state = sanitize_state_patch(current, {"vitals": target_vitals_patch})
+            target_vitals = copy.deepcopy(target_state["vitals"])
+
+            now = now_ms()
+            existing = self._transitions.get(sid)
+            remaining_ms = max(0, existing["ends_at"] - now) if existing else 0
+            new_duration_ms = min(1800 * 1000, remaining_ms + add_ms)
+
+            self._transitions[sid] = {
+                "start_vitals": copy.deepcopy(current["vitals"]),
+                "target_vitals": target_vitals,
+                "started_at": now,
+                "ends_at": now + new_duration_ms,
+                "total_duration_ms": new_duration_ms,
+            }
+            env = self.envelope(sid, current)
+        self.broadcast(sid, "state", env)
+        return env
+
+    def cancel_transition(self, session_id: str) -> dict[str, Any]:
+        sid = normalize_session_id(session_id)
+        with self._lock:
+            self._transitions.pop(sid, None)
+            current = self.get_session(sid, create_if_missing=True)
+            assert current is not None
+            env = self.envelope(sid, current)
+        self.broadcast(sid, "state", env)
+        return env
+
+    def step_transitions(self, at_ms: int | None = None) -> None:
+        """Advance all active gradual vitals transitions once (called by worker thread or tests)."""
+        now = at_ms if at_ms is not None else now_ms()
+        with self._lock:
+            items = list(self._transitions.items())
+
+        for sid, tr in items:
+            finished = False
+            patch_vitals: dict[str, Any] | None = None
+            with self._lock:
+                # Re-verify transition wasn't cancelled or replaced
+                cur_tr = self._transitions.get(sid)
+                if cur_tr is not tr:
+                    continue
+                current = self.get_session(sid, create_if_missing=False)
+                if current is None:
+                    self._transitions.pop(sid, None)
+                    continue
+
+                total_ms = max(1, cur_tr["total_duration_ms"])
+                frac = clamp((now - cur_tr["started_at"]) / total_ms, 0.0, 1.0)
+                sv = cur_tr["start_vitals"]
+                tv = cur_tr["target_vitals"]
+
+                if frac >= 1.0:
+                    patch_vitals = copy.deepcopy(tv)
+                    self._transitions.pop(sid, None)
+                    finished = True
+                else:
+                    interp: dict[str, Any] = {"rhythm": sv["rhythm"]}
+                    for k in ("hr", "rr", "spo2", "sbp", "dbp"):
+                        interp[k] = int(round(sv[k] + (tv[k] - sv[k]) * frac))
+                    interp["etco2"] = round(sv["etco2"] + (tv["etco2"] - sv["etco2"]) * frac, 3)
+                    if interp["sbp"] > 0 and interp["dbp"] > interp["sbp"]:
+                        interp["dbp"] = interp["sbp"]
+                    # Only emit when at least one visible vital changed
+                    if any(current["vitals"].get(k) != interp[k] for k in ("hr", "rr", "spo2", "sbp", "dbp", "etco2")):
+                        patch_vitals = interp
+
+            if patch_vitals is not None:
+                self.update_session(sid, {"vitals": patch_vitals}, _from_transition=True)
+            elif finished:
+                current = self.get_session(sid, create_if_missing=False)
+                if current is not None:
+                    self.broadcast(sid, "state", self.envelope(sid, current))
+
+    def _transition_loop(self) -> None:
+        while not self._stop_event.wait(0.4):
+            try:
+                self.step_transitions()
+            except Exception:
+                pass
+
+    def active_transition_info(self, session_id: str) -> dict[str, Any] | None:
+        sid = normalize_session_id(session_id)
+        with self._lock:
+            tr = self._transitions.get(sid)
+            if not tr:
+                return None
+            return {
+                "started_at": tr["started_at"],
+                "ends_at": tr["ends_at"],
+                "total_duration_ms": tr["total_duration_ms"],
+                "target_vitals": copy.deepcopy(tr["target_vitals"]),
+            }
 
     def client_counts(self, session_id: str) -> dict[str, int]:
         sid = normalize_session_id(session_id)
@@ -398,6 +579,7 @@ class SessionStore:
         return {
             "session_id": session_id,
             "state": state,
+            "transition": self.active_transition_info(session_id),
             "clients": self.client_counts(session_id),
             "server_time": now_ms(),
         }
@@ -699,6 +881,33 @@ class MonitorRequestHandler(BaseHTTPRequestHandler):
                     sid, {"alarms": {"silenced_until": until}}
                 )
                 self._send_json(self.server.store.envelope(sid, updated))
+                return
+
+            if len(parts) == 2 and parts[1] == "transition":
+                try:
+                    sid = normalize_session_id(sid_raw)
+                    body = self._read_json_body()
+                except ValueError as exc:
+                    self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+                    return
+                if body.get("cancel"):
+                    env = self.server.store.cancel_transition(sid)
+                    self._send_json(env)
+                    return
+                try:
+                    add_seconds = float(body.get("add_seconds", 0))
+                except (TypeError, ValueError):
+                    self._send_json({"error": "Invalid add_seconds"}, HTTPStatus.BAD_REQUEST)
+                    return
+                if add_seconds <= 0:
+                    self._send_json({"error": "add_seconds must be > 0"}, HTTPStatus.BAD_REQUEST)
+                    return
+                target_vitals = body.get("vitals")
+                if not isinstance(target_vitals, dict):
+                    self._send_json({"error": "Missing target vitals"}, HTTPStatus.BAD_REQUEST)
+                    return
+                env = self.server.store.start_or_extend_transition(sid, add_seconds, target_vitals)
+                self._send_json(env)
                 return
 
             if len(parts) == 2 and parts[1] == "alarm_audio":

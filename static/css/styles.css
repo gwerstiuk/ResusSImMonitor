@@ -10,11 +10,13 @@
   --text-main: #edf2f7;
   --text-muted: #9aa5b5;
 
-  /* Vital Sign Clinical Colors */
-  --vital-ecg: #00ff41;
-  --vital-spo2: #ffea00;
-  --vital-bp: #ff3b30;
+  /* Vital Sign Clinical Colors (Philips IntelliVue MP70) */
+  --vital-ecg: #18ff3c;
+  --vital-spo2: #3ae8ff;
+  --vital-bp: #d92626;
+  --vital-resp: #ffd426;
   --vital-etco2: #f8fafc;
+  --vital-nbp: #e066ff;
 
   /* Action / Semantic Colors */
   --accent-blue: #376996;
@@ -361,44 +363,59 @@ select {
 }
 
 .mini-monitor {
-  background: #101318;
-  border: 1px solid #2e3745;
-  border-radius: 12px;
-  padding: 0.85rem;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  background: #000000;
+  border: 2px solid #525965;
+  border-radius: 10px;
+  padding: 0.65rem 0.75rem;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
 }
 
 .mini-row {
   display: grid;
-  grid-template-columns: 105px 1fr;
-  gap: 0.6rem;
+  grid-template-columns: 1fr 82px;
+  gap: 0.55rem;
   align-items: center;
-  padding: 0.25rem 0;
+  padding: 0.14rem 0;
+  border-bottom: 1px solid #14181f;
 }
 
 .mini-val {
-  background: #1a1f27;
-  border-radius: 6px;
-  padding: 0.35rem 0.5rem;
-  border-left: 3px solid currentColor;
+  text-align: right;
+  padding: 0.1rem 0.25rem;
 }
 
 .mini-val .lbl {
-  font-size: 0.65rem;
+  font-size: 0.64rem;
+  font-weight: 700;
   opacity: 0.85;
   display: block;
 }
 
 .mini-val .num {
-  font-size: 1.35rem;
+  font-size: 1.3rem;
   font-weight: 700;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
 }
 
 .mini-canvas {
   width: 100%;
-  height: 54px;
+  height: 40px;
   display: block;
+}
+
+.mini-nbp-bar {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  color: var(--vital-nbp);
+  padding-top: 0.35rem;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.mini-nbp-bar strong {
+  font-size: 1.05rem;
 }
 
 .action-cards-2 {
@@ -1107,6 +1124,70 @@ body.hide-card-limits .card-limits {
   color: var(--text-muted);
 }
 
+/* Display Setup Waveform + Vital Color Picker */
+.color-picker-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.45rem;
+}
+
+.color-picker-hdr h3 {
+  margin: 0;
+}
+
+.color-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.color-channel-row {
+  background: #151920;
+  border: 1px solid #2b323e;
+  border-radius: 8px;
+  padding: 0.5rem 0.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+}
+
+.color-channel-label {
+  font-size: 0.86rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.color-swatch-row {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 0.35rem;
+}
+
+.color-swatch {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  min-width: 24px;
+  min-height: 24px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.1s, box-shadow 0.12s, border-color 0.12s;
+}
+
+.color-swatch:hover {
+  transform: scale(1.12);
+  border-color: rgba(255, 255, 255, 0.75);
+}
+
+.color-swatch.selected {
+  border: 3px solid #ffffff;
+  box-shadow: 0 0 0 2px #0f172a, 0 0 10px rgba(255, 255, 255, 0.75);
+  transform: scale(1.12);
+}
+
 .toggle-grid-2 {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1392,6 +1473,116 @@ body.hide-card-limits .card-limits {
   color: var(--text-muted);
 }
 
+/* Controller Microwave-Style Apply Over Time Controls */
+.trend-box {
+  margin-top: 0.6rem;
+  background: #171c24;
+  border: 1px solid #323c4c;
+  border-radius: 8px;
+  padding: 0.65rem 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.trend-box.active {
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 1px rgba(96, 165, 250, 0.3);
+}
+
+.trend-controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.trend-label {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.trend-label strong {
+  font-size: 0.92rem;
+  color: #e2e8f0;
+}
+
+.trend-label small {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.trend-btn-group {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.trend-add-btn {
+  min-width: 82px;
+  min-height: 40px;
+  font-size: 0.88rem;
+  background: #2c5282;
+  border: 1px solid #4a7ab5;
+}
+
+.trend-add-btn:hover {
+  background: #36659e;
+}
+
+.trend-active-bar {
+  border-top: 1px solid #2b3342;
+  padding-top: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.trend-active-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.trend-countdown {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: #93c5fd;
+  font-variant-numeric: tabular-nums;
+}
+
+.trend-targets {
+  flex: 1 1 auto;
+  font-size: 0.8rem;
+  color: #cbd5e1;
+  font-weight: 600;
+}
+
+.trend-progress-track {
+  width: 100%;
+  height: 8px;
+  background: #0e1218;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid #2d3748;
+}
+
+.trend-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #3b82f6, #38bdf8);
+  transition: width 0.2s linear;
+}
+
+.trend-override-hint {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
 /* ---- High / Low Alarm Settings Table / Cards ---- */
 .alarm-editor-header {
   display: flex;
@@ -1470,14 +1661,21 @@ body.hide-card-limits .card-limits {
 .dot-green {
   color: var(--vital-ecg);
 }
-.dot-yellow {
+.dot-cyan {
   color: var(--vital-spo2);
 }
+.dot-darkred,
 .dot-red {
   color: var(--vital-bp);
 }
+.dot-yellow {
+  color: var(--vital-resp);
+}
 .dot-white {
   color: var(--vital-etco2);
+}
+.dot-purple {
+  color: var(--vital-nbp);
 }
 
 .alarm-num-input {
@@ -1634,6 +1832,1416 @@ body.hide-card-limits .card-limits {
 .toast.show {
   opacity: 1;
   transform: translateY(0);
+}
+
+/* =========================================================================
+   Philips IntelliVue MP70 Monitor Layout & Aesthetic
+   ========================================================================= */
+body.mp70-mode {
+  background: #000000;
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+body.mp70-mode.monitor-fullscreen .mp70-topbar {
+  display: none;
+}
+
+/* Crisp Neutral Grey Top Status Bar */
+.mp70-topbar {
+  background: linear-gradient(180deg, #5a6069 0%, #434851 100%);
+  border-bottom: 2px solid #22262d;
+  padding: 0.3rem 0.85rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-shrink: 0;
+  color: #ffffff;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.mp70-top-left {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: nowrap;
+}
+
+.mp70-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: #ffffff;
+  text-decoration: none;
+}
+.mp70-brand:hover {
+  text-decoration: none;
+}
+
+.mp70-brand-name {
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  font-size: 0.92rem;
+}
+
+.mp70-patient-tag {
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  padding: 0.08rem 0.48rem;
+  border-radius: 4px;
+  font-size: 0.76rem;
+}
+
+.mp70-sep {
+  opacity: 0.45;
+}
+
+.mp70-sid-pill {
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  color: #f1f5f9;
+  padding: 0.1rem 0.5rem;
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+}
+
+.mp70-conn-pill {
+  background: rgba(0, 0, 0, 0.32);
+  color: #f1f5f9;
+  font-size: 0.74rem;
+  padding: 0.12rem 0.5rem;
+}
+
+.mp70-top-center {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.86rem;
+  letter-spacing: 0.03em;
+  color: #ffffff;
+}
+
+.mp70-top-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.mp70-top-nav a {
+  color: #ffffff;
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  padding: 0.18rem 0.55rem;
+  border-radius: 4px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.mp70-top-nav a:hover {
+  background: rgba(0, 0, 0, 0.42);
+  text-decoration: none;
+}
+
+.mp70-menu-btn {
+  border-color: rgba(255, 255, 255, 0.4);
+  padding: 0.15rem 0.45rem;
+  font-size: 0.95rem;
+}
+
+/* Philips Alarm Banner — stays single-row so 5 waveforms + NBP + softkeys never overflow */
+.mp70-alarm-banner {
+  padding: 0.3rem 0.75rem;
+  font-size: 0.84rem;
+  flex-wrap: nowrap;
+  min-height: 38px;
+}
+
+.mp70-alarm-banner .alarm-banner-pills {
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 0.38rem;
+}
+
+.mp70-alarm-banner .alarm-banner-pills::-webkit-scrollbar {
+  display: none;
+}
+
+.mp70-alarm-banner .alarm-pill {
+  white-space: nowrap;
+  font-size: 0.78rem;
+  padding: 0.16rem 0.48rem;
+}
+
+.mp70-alarm-banner .alarm-banner-actions {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* Pure Black Monitor Screen Container */
+.mp70-screen {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  background: #000000;
+  padding: 0.25rem 0.65rem 0.45rem;
+  gap: 0.3rem;
+  min-height: 0;
+}
+
+/* 5 Stacked Waveform + Right-Aligned Vitals Rows */
+.mp70-wave-grid {
+  height: calc(100vh - 208px);
+  min-height: 380px;
+  max-height: 920px;
+  display: grid;
+  grid-template-rows: repeat(5, minmax(72px, 1fr));
+  gap: 0;
+}
+
+body.mp70-mode.has-alarm-banner .mp70-wave-grid {
+  height: calc(100vh - 248px);
+}
+
+body.mp70-mode.monitor-fullscreen .mp70-wave-grid {
+  height: calc(100vh - 170px);
+}
+
+body.mp70-mode.monitor-fullscreen.has-alarm-banner .mp70-wave-grid {
+  height: calc(100vh - 210px);
+}
+
+.mp70-row {
+  display: grid;
+  grid-template-columns: 1fr minmax(232px, 260px);
+  gap: 0.45rem;
+  border-bottom: 1px solid #151920;
+  min-height: 0;
+  align-items: stretch;
+}
+
+.mp70-row:last-child {
+  border-bottom: 1px solid #1e242d;
+}
+
+.mp70-ecg { color: var(--vital-ecg); }
+.mp70-spo2 { color: var(--vital-spo2); }
+.mp70-abp { color: var(--vital-bp); }
+.mp70-resp { color: var(--vital-resp); }
+.mp70-etco2 { color: var(--vital-etco2); }
+
+/* Left Waveform Pane (clean pure black with subtle Philips scale guides) */
+.mp70-wave-pane {
+  position: relative;
+  background: #000000;
+  overflow: hidden;
+  cursor: pointer;
+  min-height: 0;
+}
+
+.mp70-wave-pane canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.mp70-wave-label {
+  position: absolute;
+  top: 4px;
+  left: 8px;
+  z-index: 2;
+  font-size: 1.08rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+  text-shadow: 0 1px 4px #000000;
+}
+
+.mp70-wave-label small {
+  font-size: 0.8rem;
+  font-weight: 700;
+  opacity: 0.85;
+}
+
+/* Subtle dashed Pleth reference lines like MP70 */
+.mp70-pleth-grid::before,
+.mp70-pleth-grid::after {
+  content: "";
+  position: absolute;
+  left: 56px;
+  right: 8px;
+  border-top: 1px dashed currentColor;
+  opacity: 0.24;
+  pointer-events: none;
+}
+.mp70-pleth-grid::before { top: 24%; }
+.mp70-pleth-grid::after { bottom: 20%; }
+
+/* Arterial pressure scale lines (150 / 75 / 0) following ABP channel color */
+.mp70-abp-grid::before,
+.mp70-abp-grid::after {
+  content: "";
+  position: absolute;
+  left: 48px;
+  right: 8px;
+  border-top: 1px dashed currentColor;
+  opacity: 0.34;
+  pointer-events: none;
+}
+.mp70-abp-grid::before { top: 27%; }
+.mp70-abp-grid::after { bottom: 12%; }
+
+.mp70-scale-tick {
+  position: absolute;
+  left: 10px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: currentColor;
+  opacity: 0.82;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  z-index: 2;
+}
+.mp70-scale-tick.top { top: 23%; }
+.mp70-scale-tick.mid { top: 52%; }
+.mp70-scale-tick.bot { bottom: 6%; }
+
+.mp70-wave-pane.blacked-out canvas {
+  opacity: 0;
+}
+
+.mp70-wave-pane.blacked-out::after {
+  content: "Trace hidden (click to show)";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #475569;
+  font-size: 0.78rem;
+  border: none;
+}
+
+/* Right-Aligned Large Vital Display Pane (Philips MP70 clean borderless look) */
+.mp70-vital-pane {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.12rem 0.45rem 0.12rem 0.45rem;
+  gap: 0.3rem;
+  cursor: pointer;
+  user-select: none;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  position: relative;
+  min-height: 0;
+  transition: border-color 0.18s, background 0.18s;
+}
+
+.mp70-vital-pane.blacked-out > * {
+  opacity: 0.05;
+}
+
+.mp70-vital-pane.blacked-out::after {
+  content: "HIDDEN (click to show)";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 0.74rem;
+  color: #64748b;
+}
+
+.mp70-vital-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.14rem;
+  min-width: 74px;
+}
+
+.mp70-param-title {
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.02;
+  display: flex;
+  align-items: baseline;
+  gap: 0.28rem;
+  white-space: nowrap;
+}
+
+.mp70-param-title small {
+  font-size: 0.78rem;
+  font-weight: 700;
+  opacity: 0.84;
+}
+
+.mp70-limits {
+  display: flex;
+  align-items: center;
+  gap: 0.34rem;
+  font-size: 0.74rem;
+  line-height: 1.08;
+  font-weight: 700;
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+
+.mp70-limits .limit-stack {
+  align-items: flex-start;
+}
+
+.mp70-limits-tap {
+  padding: 0.14rem 0.28rem;
+  margin: -0.14rem -0.28rem;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: background 0.14s;
+}
+
+.mp70-limits-tap:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+body.hide-card-limits .mp70-limits {
+  display: none;
+}
+
+.mp70-sub-note {
+  font-size: 0.68rem;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+.mp70-vital-values {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0.55rem;
+  text-align: right;
+}
+
+.mp70-big-num {
+  font-size: calc(3.35rem * var(--vital-font-scale));
+  font-weight: 700;
+  line-height: 0.92;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+
+.mp70-pulse-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  color: var(--vital-spo2);
+  line-height: 1;
+  padding-left: 0.35rem;
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.mp70-pulse-lbl {
+  font-size: 0.8rem;
+  font-weight: 800;
+  opacity: 0.88;
+}
+
+.mp70-pulse-num {
+  font-size: calc(1.3rem * var(--vital-font-scale));
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.mp70-bp-stack {
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0.05rem;
+}
+
+.mp70-bp-num {
+  font-size: calc(2.3rem * var(--vital-font-scale));
+}
+
+.mp70-map-paren {
+  font-size: calc(1.4rem * var(--vital-font-scale));
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.94;
+}
+
+.mp70-etco2-stack {
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  align-self: stretch;
+  padding: 0.12rem 0;
+  gap: 0.08rem;
+}
+
+.mp70-awrr {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0.32rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  margin-top: auto;
+}
+
+.mp70-awrr-lbl {
+  font-size: calc(0.92rem * var(--vital-font-scale));
+  font-weight: 800;
+  opacity: 0.86;
+  letter-spacing: 0.02em;
+}
+
+.mp70-awrr-num {
+  font-size: calc(1.3rem * var(--vital-font-scale));
+  font-weight: 700;
+}
+
+/* Alarm Flashing States on MP70 Right-Side Vital Panes & NBP */
+.mp70-vital-pane.alarm-warning,
+.mp70-nbp-panel.alarm-warning {
+  border-color: var(--alarm-warn);
+  animation: cardPulseWarn 1.15s ease-in-out infinite;
+}
+
+.mp70-vital-pane.alarm-critical,
+.mp70-nbp-panel.alarm-critical {
+  border-color: var(--alarm-crit);
+  animation: cardPulseCrit 0.75s ease-in-out infinite;
+}
+
+/* Bottom-Left Non-Invasive Cuff BP (Pink/Purple) + Audio Controls */
+.mp70-nbp-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding: 0.2rem 0.35rem;
+  min-height: 68px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.mp70-nbp-left {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--vital-nbp);
+}
+
+/* Large Square Button to Trigger a New NBP Measurement */
+.mp70-nbp-trigger-btn {
+  width: 76px;
+  height: 76px;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, #3b1947 0%, #24102c 100%);
+  border: 2px solid var(--vital-nbp);
+  border-radius: 9px;
+  color: #f5d0fe;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.2rem;
+  padding: 0.25rem;
+  font-weight: 800;
+  font-size: 0.76rem;
+  line-height: 1.05;
+  text-align: center;
+  box-shadow: 0 3px 12px rgba(224, 102, 255, 0.22);
+  transition: transform 0.08s, background 0.15s, box-shadow 0.15s;
+}
+
+.mp70-nbp-trigger-btn:hover {
+  background: linear-gradient(180deg, #522164 0%, #31143d 100%);
+  box-shadow: 0 0 14px rgba(224, 102, 255, 0.48);
+}
+
+.mp70-nbp-trigger-btn:active {
+  transform: scale(0.97);
+}
+
+.mp70-nbp-trigger-btn.measuring {
+  background: linear-gradient(180deg, #86198f 0%, #581c87 100%);
+  color: #ffffff;
+  animation: nbpBtnPulse 0.9s ease-in-out infinite;
+}
+
+@keyframes nbpBtnPulse {
+  0%, 100% {
+    box-shadow: 0 0 6px rgba(224, 102, 255, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 18px 4px rgba(224, 102, 255, 0.9);
+  }
+}
+
+.mp70-nbp-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.15rem;
+  padding: 0.25rem 0.65rem;
+  border: 2px solid transparent;
+  border-radius: 7px;
+  cursor: pointer;
+  user-select: none;
+  position: relative;
+  min-width: 280px;
+}
+
+.mp70-nbp-panel.blacked-out > * {
+  opacity: 0.05;
+}
+
+.mp70-nbp-panel.blacked-out::after {
+  content: "NBP hidden (click to show)";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 0.74rem;
+  color: #64748b;
+}
+
+.mp70-nbp-header {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.mp70-nbp-title {
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.mp70-nbp-mode {
+  font-size: 0.84rem;
+  opacity: 0.82;
+  font-weight: 600;
+}
+
+.mp70-nbp-time {
+  font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--vital-nbp) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--vital-nbp) 45%, transparent);
+  padding: 0.04rem 0.38rem;
+  border-radius: 4px;
+  font-size: 0.74rem;
+}
+
+.mp70-nbp-readout-row {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.mp70-nbp-values {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.mp70-nbp-num {
+  font-size: calc(2.4rem * var(--vital-font-scale));
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.mp70-nbp-map {
+  font-size: calc(1.75rem * var(--vital-font-scale));
+  font-weight: 700;
+  opacity: 0.92;
+}
+
+.mp70-nbp-cuff-progress {
+  min-width: 225px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.nbp-pressure-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.nbp-bar-track {
+  width: 100%;
+  height: 11px;
+  background: #171a21;
+  border: 1px solid color-mix(in srgb, var(--vital-nbp) 55%, transparent);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.nbp-bar-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--vital-nbp);
+  transition: width 0.12s linear;
+}
+
+.mp70-audio-cluster {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.mp70-vol-btn {
+  background: #1a1f28;
+  border-color: #364050;
+}
+
+/* Tactile Neutral Grey Bottom Softkey Bar (7 buttons including Start NIBP) */
+.mp70-softkey-bar {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.4rem;
+  padding-top: 0.25rem;
+  border-top: 1px solid #2b3038;
+  flex-shrink: 0;
+}
+
+.mp70-softkey {
+  background: linear-gradient(180deg, #b3b9c2 0%, #8b929d 100%);
+  border: 1px solid #cfd5dd;
+  border-bottom: 2px solid #464c56;
+  border-radius: 5px;
+  color: #11151a;
+  padding: 0.36rem 0.35rem;
+  min-height: 48px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.14rem;
+  font-weight: 800;
+  font-size: 0.78rem;
+  line-height: 1.05;
+  text-decoration: none;
+  transition: filter 0.12s, transform 0.08s, box-shadow 0.15s;
+}
+
+.mp70-softkey.measuring {
+  background: linear-gradient(180deg, #9333ea 0%, #6b21a8 100%);
+  border-color: #f0abfc;
+  color: #ffffff;
+  animation: nbpBtnPulse 0.9s ease-in-out infinite;
+}
+
+.mp70-softkey:hover {
+  filter: brightness(1.08);
+  text-decoration: none;
+}
+
+.mp70-softkey:active {
+  transform: translateY(1px);
+}
+
+.mp70-softkey .sk-icon {
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.mp70-key-amber {
+  background: linear-gradient(180deg, #f5b922 0%, #d48906 100%);
+  border-color: #fde68a;
+  color: #1c1000;
+}
+
+.mp70-key-amber.silenced {
+  background: linear-gradient(180deg, #b45309 0%, #78350f 100%);
+  border-color: #fbbf24;
+  color: #fef3c7;
+}
+
+.mp70-key-amber.muted-alarm {
+  background: linear-gradient(180deg, #b91c1c 0%, #7f1d1d 100%);
+  border-color: #fca5a5;
+  color: #ffffff;
+}
+
+.mp70-key-blue {
+  background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%);
+  border-color: #93c5fd;
+  color: #ffffff;
+}
+
+@media (max-width: 900px) {
+  .mp70-row {
+    grid-template-columns: 1fr 215px;
+  }
+  .mp70-big-num {
+    font-size: calc(2.55rem * var(--vital-font-scale));
+  }
+  .mp70-bp-num {
+    font-size: calc(1.95rem * var(--vital-font-scale));
+  }
+  .mp70-pulse-col {
+    display: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .mp70-top-nav {
+    display: none;
+    width: 100%;
+    padding-top: 0.35rem;
+  }
+  .mp70-top-nav.open {
+    display: flex;
+  }
+  .mp70-row {
+    grid-template-columns: 1fr 165px;
+  }
+  .mp70-softkey-bar {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* =========================================================================
+   Touch-Screen Alarm Limits Modal (Large Tap Targets, Sliders & Keypad)
+   ========================================================================= */
+.touch-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(840px, 96vw);
+  max-height: 92vh;
+  background: #141820;
+  border: 2px solid #59616e;
+  border-radius: 14px;
+  z-index: 75;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.8);
+  touch-action: manipulation;
+}
+
+.touch-modal-header {
+  background: linear-gradient(180deg, #5a6069 0%, #434851 100%);
+  padding: 0.55rem 0.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-bottom: 2px solid #22262d;
+  flex-shrink: 0;
+}
+
+.touch-header-left {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+}
+
+.touch-modal-header h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.touch-tabs {
+  display: inline-flex;
+  background: rgba(0, 0, 0, 0.28);
+  border-radius: 8px;
+  padding: 3px;
+  gap: 4px;
+}
+
+.touch-tab {
+  min-height: 40px;
+  padding: 0.35rem 0.9rem;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #e2e8f0;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.touch-tab.active {
+  background: #141820;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.touch-close-btn {
+  width: 46px;
+  height: 46px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(0, 0, 0, 0.32);
+  color: #ffffff;
+  font-size: 1.35rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.touch-close-btn:hover {
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.touch-modal-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 0.85rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.touch-presets-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.touch-chip {
+  min-height: 42px;
+  padding: 0.4rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid #3c4657;
+  background: #1e2430;
+  color: #e2e8f0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.touch-chip:hover,
+.touch-chip:active {
+  background: #2c3546;
+  border-color: #64748b;
+}
+
+/* 7 Parameter Touch Selector Tiles */
+.touch-param-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.45rem;
+}
+
+.touch-param-tile {
+  min-height: 78px;
+  padding: 0.45rem 0.35rem;
+  border-radius: 9px;
+  border: 2px solid #2b3240;
+  background: #191e27;
+  color: #ffffff;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.15rem;
+  text-align: center;
+  transition: border-color 0.12s, background 0.12s, transform 0.08s;
+}
+
+.touch-param-tile:active {
+  transform: scale(0.97);
+}
+
+.touch-param-tile.selected {
+  border-color: #60a5fa;
+  background: #1f2b3d;
+  box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.35);
+}
+
+.touch-param-tile.off {
+  opacity: 0.52;
+}
+
+.touch-param-tile.breach-warning {
+  border-color: var(--alarm-warn);
+  background: rgba(245, 158, 11, 0.14);
+}
+
+.touch-param-tile.breach-critical {
+  border-color: var(--alarm-crit);
+  background: rgba(239, 68, 68, 0.2);
+}
+
+.tpt-name {
+  font-size: 0.86rem;
+  font-weight: 800;
+  line-height: 1.05;
+}
+
+.tpt-live {
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.tpt-bounds {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Selected Parameter Giant Touch Adjuster */
+.touch-adjuster {
+  background: #0e1116;
+  border: 1px solid #2c3442;
+  border-radius: 12px;
+  padding: 0.85rem 0.95rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.touch-adj-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.touch-adj-title-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.touch-adj-title {
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+
+.touch-adj-live {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  background: #1c222d;
+  border: 1px solid #323b4a;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+
+.touch-toggle-pill {
+  min-height: 46px;
+  padding: 0.35rem 1rem;
+  border-radius: 999px;
+  border: 2px solid #475569;
+  background: #1e2430;
+  color: #cbd5e1;
+  font-size: 0.9rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.touch-toggle-pill .toggle-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #64748b;
+}
+
+.touch-toggle-pill.on {
+  border-color: #10b981;
+  background: rgba(16, 185, 129, 0.18);
+  color: #a7f3d0;
+}
+
+.touch-toggle-pill.on .toggle-dot {
+  background: #10b981;
+  box-shadow: 0 0 8px #10b981;
+}
+
+/* Visual Safe-Zone Track */
+.touch-range-vis {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.touch-range-track {
+  position: relative;
+  height: 16px;
+  background: #23181b;
+  border: 1px solid #3c4657;
+  border-radius: 999px;
+  overflow: visible;
+}
+
+.touch-range-safe {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: linear-gradient(90deg, #059669, #10b981);
+  border-radius: 999px;
+  transition: left 0.08s, width 0.08s;
+}
+
+.touch-range-live-marker {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: #ffffff;
+  border: 2px solid #0f172a;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.8);
+  z-index: 2;
+}
+
+.touch-range-endpoints {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Giant Side-by-Side LOW & HIGH Touch Cards */
+.touch-lh-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.touch-limit-card {
+  background: #171c25;
+  border: 1px solid #303949;
+  border-radius: 11px;
+  padding: 0.7rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.touch-limit-card.disabled-card {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.touch-limit-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+.touch-limit-lbl {
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #cbd5e1;
+}
+
+.touch-limit-hint {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.touch-value-btn {
+  min-height: 58px;
+  background: #0b0e13;
+  border: 2px solid #3d4a60;
+  border-radius: 9px;
+  color: #ffffff;
+  cursor: pointer;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.65rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.touch-value-btn:hover,
+.touch-value-btn:active {
+  border-color: #60a5fa;
+  background: #111926;
+}
+
+.touch-value-btn span {
+  font-size: 2.2rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.touch-value-btn small {
+  font-size: 0.9rem;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.touch-stepper-row {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1.2fr 1fr;
+  gap: 0.42rem;
+}
+
+.touch-step-btn {
+  min-height: 52px;
+  border: none;
+  border-radius: 9px;
+  font-weight: 800;
+  cursor: pointer;
+  color: #ffffff;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  transition: transform 0.06s, filter 0.1s;
+}
+
+.touch-step-btn:active {
+  transform: scale(0.95);
+  filter: brightness(1.18);
+}
+
+.touch-step-btn.fine {
+  background: #2563eb;
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.touch-step-btn.coarse {
+  background: #2b3546;
+  border: 1px solid #44536b;
+  font-size: 0.92rem;
+}
+
+/* Chunky Touch-Friendly Range Slider */
+.touch-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 14px;
+  border-radius: 999px;
+  background: #2a3342;
+  outline: none;
+  margin: 0.35rem 0 0.15rem;
+  cursor: pointer;
+}
+
+.touch-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #60a5fa;
+  border: 3px solid #ffffff;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+}
+
+.touch-slider::-moz-range-thumb {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #60a5fa;
+  border: 3px solid #ffffff;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.55);
+  cursor: pointer;
+}
+
+/* Audio Tab Big Touch Cards */
+.touch-audio-toggles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.touch-switch-card {
+  min-height: 54px;
+  background: #1a202a;
+  border: 1px solid #303949;
+  border-radius: 9px;
+  padding: 0.6rem 0.85rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  cursor: pointer;
+}
+
+.touch-switch-card input[type="checkbox"] {
+  width: 24px;
+  height: 24px;
+  accent-color: #10b981;
+  flex-shrink: 0;
+}
+
+.touch-switch-card div {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.touch-switch-card small {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.touch-sound-select {
+  min-height: 48px;
+  font-size: 0.94rem;
+}
+
+.touch-action-btn {
+  min-height: 48px;
+  font-size: 0.94rem;
+}
+
+/* Built-In On-Screen Touch Numpad Overlay */
+.touch-numpad-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 8, 12, 0.84);
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+}
+
+.touch-numpad-card {
+  width: min(360px, 94%);
+  background: #1a202b;
+  border: 2px solid #60a5fa;
+  border-radius: 14px;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.85);
+}
+
+.touch-numpad-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 800;
+  font-size: 0.98rem;
+}
+
+.touch-numpad-range {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.touch-numpad-display {
+  background: #0b0e14;
+  border: 1px solid #3c485e;
+  border-radius: 9px;
+  padding: 0.55rem 0.85rem;
+  text-align: right;
+  font-size: 2.1rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  min-height: 58px;
+  line-height: 1.1;
+}
+
+.touch-numpad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.45rem;
+}
+
+.np-key {
+  min-height: 54px;
+  border-radius: 9px;
+  border: 1px solid #3c475c;
+  background: #252e3e;
+  color: #ffffff;
+  font-size: 1.35rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.np-key:active {
+  background: #3b4a64;
+  transform: scale(0.96);
+}
+
+.np-key.np-fn {
+  background: #1c222e;
+  color: #cbd5e1;
+}
+
+.np-key:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.touch-numpad-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.4fr;
+  gap: 0.45rem;
+}
+
+.touch-modal-footer {
+  background: #1b2029;
+  border-top: 1px solid var(--border-subtle);
+  padding: 0.65rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-shrink: 0;
+}
+
+.touch-sync-note {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.touch-done-btn {
+  min-height: 48px;
+  min-width: 140px;
+  font-size: 1rem;
+}
+
+@media (max-width: 760px) {
+  .touch-param-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .touch-lh-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* ---- Responsive Breakpoints ---- */

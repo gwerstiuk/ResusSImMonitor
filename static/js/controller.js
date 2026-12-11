@@ -13,6 +13,7 @@
   let sessionId = App.getSavedSessionId();
   let client = null;
   let liveState = null;
+  let activeTransition = null;
   let draftVitals = { ...App.DEFAULT_VITALS };
   let firstSyncDone = false;
   let liveSyncTimer = null;
@@ -55,6 +56,14 @@
   const ctrlQrCard = document.getElementById("ctrlQrCard");
   const ctrlBackdrop = document.getElementById("ctrlBackdrop");
   const ctrlDisplayDrawer = document.getElementById("ctrlDisplayDrawer");
+  const ctrlColorPicker = document.getElementById("ctrlColorPicker");
+
+  const trendBox = document.getElementById("trendBox");
+  const trendActiveBar = document.getElementById("trendActiveBar");
+  const trendCountdown = document.getElementById("trendCountdown");
+  const trendTargets = document.getElementById("trendTargets");
+  const trendProgressFill = document.getElementById("trendProgressFill");
+  const btnCancelTrend = document.getElementById("btnCancelTrend");
 
   const FIELDS = ["hr", "rr", "spo2", "sbp", "dbp", "etco2"];
 
@@ -244,16 +253,109 @@
     maybeLivePush();
   });
 
-  // Apply new settings
+  // Apply new settings (immediately overrides any active gradual transition!)
   document.getElementById("btnApplyVitals").addEventListener("click", async () => {
     if (!client) return;
+    const wasTrending = Boolean(activeTransition);
     try {
       await client.patch({ vitals: draftVitals });
-      showToast("Updated patient monitor vitals");
+      showToast(
+        wasTrending
+          ? "Applied immediately (overrode timer)"
+          : "Updated patient monitor vitals"
+      );
     } catch (err) {
       showToast(err.message || "Update failed");
     }
   });
+
+  // Microwave-style gradual transition (+10s / +30s / +1m — tapping again adds time!)
+  document.querySelectorAll("[data-trend-add]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      if (!client) return;
+      const addSec = parseInt(btn.getAttribute("data-trend-add"), 10);
+      if (!addSec || addSec <= 0) return;
+      try {
+        const env = await client.addTransitionTime(addSec, draftVitals);
+        const remSec = env.transition
+          ? Math.max(1, Math.round((env.transition.ends_at - client.nowMs()) / 1000))
+          : addSec;
+        showToast(`Trending to new settings over ${formatMMSS(remSec)}`);
+      } catch (err) {
+        showToast(err.message || "Could not start timed transition");
+      }
+    });
+  });
+
+  if (btnCancelTrend) {
+    btnCancelTrend.addEventListener("click", async () => {
+      if (!client) return;
+      try {
+        await client.cancelTransition();
+        showToast("Gradual transition stopped at current values");
+      } catch (err) {
+        showToast(err.message || "Could not stop transition");
+      }
+    });
+  }
+
+  function renderTransitionUI() {
+    if (!trendActiveBar || !trendBox) return;
+    if (!activeTransition || !client) {
+      trendBox.classList.remove("active");
+      trendActiveBar.hidden = true;
+      return;
+    }
+    const now = client.nowMs();
+    const remMs = Math.max(0, activeTransition.ends_at - now);
+    const totalMs = Math.max(1, activeTransition.total_duration_ms);
+    if (remMs <= 0) {
+      trendBox.classList.remove("active");
+      trendActiveBar.hidden = true;
+      return;
+    }
+
+    trendBox.classList.add("active");
+    trendActiveBar.hidden = false;
+    const remSec = Math.ceil(remMs / 1000);
+    trendCountdown.textContent = `⏱ ${formatMMSS(remSec)} remaining`;
+    const pct = Math.min(100, Math.max(0, ((totalMs - remMs) / totalMs) * 100));
+    trendProgressFill.style.width = `${pct.toFixed(1)}%`;
+
+    if (liveState && activeTransition.target_vitals) {
+      const cur = liveState.vitals;
+      const tgt = activeTransition.target_vitals;
+      const units = currentUnits();
+      const diffs = [];
+      if (cur.hr !== tgt.hr) diffs.push(`HR → ${tgt.hr}`);
+      if (cur.spo2 !== tgt.spo2) diffs.push(`SpO₂ → ${tgt.spo2}%`);
+      if (cur.sbp !== tgt.sbp || cur.dbp !== tgt.dbp) diffs.push(`BP → ${tgt.sbp}/${tgt.dbp}`);
+      if (cur.rr !== tgt.rr) diffs.push(`RR → ${tgt.rr}`);
+      if (App.formatEtco2(cur.etco2, units) !== App.formatEtco2(tgt.etco2, units)) {
+        diffs.push(`EtCO₂ → ${App.formatEtco2(tgt.etco2, units)}`);
+      }
+      if (cur.rhythm !== tgt.rhythm) {
+        const rName = (App.RHYTHM_MAP[tgt.rhythm] && App.RHYTHM_MAP[tgt.rhythm].name) || tgt.rhythm;
+        diffs.push(`Rhythm → ${rName}`);
+      }
+      trendTargets.textContent = diffs.length ? diffs.join(" · ") : "Holding target…";
+    }
+  }
+
+  // Remotely trigger NBP Cuff cycle on Monitor
+  const btnCtrlTriggerNbp = document.getElementById("btnCtrlTriggerNbp");
+  if (btnCtrlTriggerNbp) {
+    btnCtrlTriggerNbp.addEventListener("click", async () => {
+      if (!client || !liveState) return;
+      const nextTrig = (Number(liveState.nbp && liveState.nbp.trigger_id) || 0) + 1;
+      try {
+        await client.patch({ nbp: { trigger_id: nextTrig } });
+        showToast("Triggered NBP cuff inflation on monitor");
+      } catch (err) {
+        showToast(err.message || "Could not trigger NBP");
+      }
+    });
+  }
 
   // Worsening / Reset / Improving Shock
   document.getElementById("btnWorseningShock").addEventListener("click", () => {
@@ -353,9 +455,27 @@
       App.formatEtco2(k, units)
     );
 
-    // Unit button active state in Display Settings drawer
+    // Unit button active state & synced vital colors in Display Settings drawer
     document.getElementById("btnCtrlKpa").classList.toggle("btn-active", units === "kPa");
     document.getElementById("btnCtrlMmhg").classList.toggle("btn-active", units === "mmHg");
+    const resolvedColors = App.applyVitalColorsToDocument(state.display);
+    if (ctrlColorPicker) {
+      App.renderColorPicker(ctrlColorPicker, resolvedColors, async (channel, hex) => {
+        if (!client) return;
+        const next = { ...resolvedColors, [channel]: hex };
+        App.applyVitalColorsToDocument({ colors: next });
+        await client.patch({ display: { colors: { [channel]: hex } } });
+        showToast("Updated monitor color");
+      });
+    }
+
+    const ctrlLastNbpVal = document.getElementById("ctrlLastNbpVal");
+    if (ctrlLastNbpVal && state.nbp) {
+      const ns = Number(state.nbp.sbp) || 0;
+      const nd = Number(state.nbp.dbp) || 0;
+      const nm = App.calcMAP(ns, nd);
+      ctrlLastNbpVal.textContent = ns > 0 ? `${ns}/${nd} (${nm}) mmHg` : "– –/– – (– –) mmHg";
+    }
 
     if (!alarmDirty && !ctrlAlarmRows.contains(document.activeElement)) {
       renderAlarmEditor(state, evalRes);
@@ -418,7 +538,8 @@
       const maxAttr = isEtco2 ? (units === "mmHg" ? 150 : 20) : meta.max;
       const stepAttr = isEtco2 ? (units === "mmHg" ? 1 : 0.1) : meta.step;
 
-      const breach = evalRes.byParam[meta.key];
+      const breach =
+        meta.key === "spo2" ? evalRes.byParam.pleth || evalRes.byParam.spo2 : evalRes.byParam[meta.key];
       const rowCls = !cfg.enabled
         ? "disabled"
         : breach
@@ -531,7 +652,10 @@
       const prof = App.ALARM_PROFILES[btn.getAttribute("data-ctrl-profile")];
       if (!prof || !client) return;
       alarmDirty = false;
-      await client.patch({ alarms: prof.alarms });
+      await client.patch({
+        alarms: prof.alarms,
+        display: { patient_type: prof.patientType || "adult" },
+      });
       showToast(`Applied ${prof.name} alarm limits`);
     });
   });
@@ -583,6 +707,15 @@
     closeDrawer();
   });
 
+  const btnCtrlResetColors = document.getElementById("btnCtrlResetColors");
+  if (btnCtrlResetColors) {
+    btnCtrlResetColors.addEventListener("click", async () => {
+      if (!client) return;
+      await client.patch({ display: { colors: { ...App.DEFAULT_CHANNEL_COLORS } } });
+      showToast("Restored default monitor colors");
+    });
+  }
+
   // ---- Boot & Connect Session ----
   async function boot() {
     if (!sessionId) {
@@ -597,9 +730,10 @@
     App.initSessionPairingCard(ctrlQrCard, sessionId, "monitor");
 
     client = new App.SessionClient(sessionId, "controller", {
-      onState: (state, clients) => {
+      onState: (state, clients, transition) => {
         const prevUnits = currentUnits();
         liveState = state;
+        activeTransition = transition || null;
         if (!firstSyncDone) {
           draftVitals = { ...state.vitals };
           firstSyncDone = true;
@@ -607,10 +741,10 @@
         } else if (prevUnits !== currentUnits()) {
           syncDraftControls();
         } else {
-          // Keep modified borders fresh
           syncDraftControls();
         }
         renderLiveCurrents(state);
+        renderTransitionUI();
         if (clients) {
           const n = clients.total || 1;
           connText.textContent = `Live · ${n} ${n === 1 ? "device" : "devices"}`;
@@ -630,10 +764,13 @@
     });
     client.start();
 
-    // Update silence countdown every second without re-rendering inputs
+    // Update silence countdown every second & transition progress smoothly every 250ms
     setInterval(() => {
       if (liveState && client) updateAlarmBannerOnly(liveState);
     }, 1000);
+    setInterval(() => {
+      if (activeTransition) renderTransitionUI();
+    }, 250);
   }
 
   boot();

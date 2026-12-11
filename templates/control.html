@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Control Vital Signs | ResusSim Monitor</title>
+  <title>Control Vital Signs | ResusSIMmonitor</title>
   <link rel="stylesheet" href="/static/css/styles.css" />
 </head>
 <body>
@@ -17,7 +17,7 @@
           </svg>
         </span>
         <span class="brand-text">
-          <span class="brand-title">ResusSim Monitor</span>
+          <span class="brand-title">ResusSIMmonitor</span>
           <span class="brand-sub">Remote Vital Signs Controller</span>
         </span>
       </a>
@@ -92,7 +92,7 @@
           <div class="slider-center">
             <div class="slider-label-line">
               <span><strong>Respiratory rate</strong> (/min)</span>
-              <span style="color:var(--vital-etco2);font-size:0.75rem;" id="hint_rr"></span>
+              <span style="color:var(--vital-resp);font-size:0.75rem;" id="hint_rr"></span>
             </div>
             <input type="range" class="slider-range" id="range_rr" min="0" max="60" step="1" value="14" />
           </div>
@@ -163,13 +163,46 @@
         </div>
       </div>
 
-      <!-- Apply & Shock Controls -->
+      <!-- Apply & Microwave-Style Apply Over Time Controls -->
       <div class="apply-bar" style="margin-top:0.9rem;">
         <button type="button" class="btn btn-danger apply-btn" id="btnApplyVitals">Apply new settings</button>
+        <button type="button" class="btn" id="btnCtrlTriggerNbp" style="background:#581c87;border:1px solid #e066ff;color:#f5d0fe;" title="Remotely cycle the NBP cuff on the monitor">
+          🩺 Cycle NBP Cuff
+        </button>
         <label class="live-sync-toggle" title="When enabled, moving sliders updates the monitor immediately">
           <input type="checkbox" id="chkLiveSync" />
           <span>Instant Live Sync</span>
         </label>
+      </div>
+
+      <!-- Microwave-Style Apply Over Time Bar -->
+      <div class="trend-box" id="trendBox">
+        <div class="trend-controls-row">
+          <div class="trend-label">
+            <strong>⏱ Apply over time</strong>
+            <small>Tap repeatedly to add time (e.g. +10s twice = 20s)</small>
+          </div>
+          <div class="trend-btn-group">
+            <button type="button" class="btn btn-primary trend-add-btn" data-trend-add="10">+10 sec</button>
+            <button type="button" class="btn btn-primary trend-add-btn" data-trend-add="30">+30 sec</button>
+            <button type="button" class="btn btn-primary trend-add-btn" data-trend-add="60">+1 min</button>
+          </div>
+        </div>
+        <div class="trend-active-bar" id="trendActiveBar" hidden>
+          <div class="trend-active-top">
+            <span class="trend-countdown" id="trendCountdown">00:30 remaining</span>
+            <span class="trend-targets" id="trendTargets"></span>
+            <button type="button" class="btn btn-sm btn-outline" id="btnCancelTrend">Stop Here</button>
+          </div>
+          <div class="trend-progress-track">
+            <div class="trend-progress-fill" id="trendProgressFill"></div>
+          </div>
+          <small class="trend-override-hint">Click <strong>Apply new settings</strong> anytime to jump to target immediately.</small>
+        </div>
+      </div>
+
+      <div id="ctrlLastNbpBar" style="margin-top:0.45rem;font-size:0.82rem;color:var(--vital-nbp);font-weight:600;">
+        Last Cuff NBP on Monitor: <span id="ctrlLastNbpVal">120/80 (93) mmHg</span>
       </div>
 
       <div class="shock-row" style="margin-top:0.55rem;">
@@ -204,6 +237,7 @@
         <button type="button" class="btn btn-sm btn-outline" data-ctrl-profile="adult">Adult Default</button>
         <button type="button" class="btn btn-sm btn-outline" data-ctrl-profile="copd">COPD (88–92%)</button>
         <button type="button" class="btn btn-sm btn-outline" data-ctrl-profile="pediatric">Pediatric</button>
+        <button type="button" class="btn btn-sm btn-outline" data-ctrl-profile="neonatal">Neonatal</button>
         <button type="button" class="btn btn-sm btn-outline" id="ctrlEnableAllAlarms">Enable All</button>
         <button type="button" class="btn btn-sm btn-outline" id="ctrlDisableAllAlarms">Disable All</button>
       </div>
@@ -296,6 +330,14 @@
           <button type="button" class="btn btn-sm" id="btnCtrlKpa">kPa</button>
           <button type="button" class="btn btn-sm" id="btnCtrlMmhg">mmHg</button>
         </div>
+      </div>
+      <div class="drawer-section">
+        <div class="color-picker-hdr">
+          <h3>Waveform &amp; vital colors</h3>
+          <button type="button" class="btn btn-sm btn-outline" id="btnCtrlResetColors">Reset defaults</button>
+        </div>
+        <p class="help">Changes both the vital readout and matching waveform on the monitor.</p>
+        <div class="color-picker-list" id="ctrlColorPicker"></div>
       </div>
       <div class="drawer-section">
         <h3>Session QR Code Card</h3>

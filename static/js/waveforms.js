@@ -165,6 +165,23 @@
   }
 
   /**
+   * Evaluate ECG-derived thoracic impedance Resp waveform (0..1) at respiratory phase [0, 1).
+   * Rises smoothly on inspiration (0.00-0.38) and descends on expiration (0.38-0.76),
+   * naturally preceding the ETCO2 expiratory plateau.
+   */
+  function evalRespPhase(phase) {
+    if (phase < 0.04 || phase >= 0.78) return 0;
+    if (phase < 0.36) {
+      // Smooth rounded inspiratory rise
+      const s = (phase - 0.04) / 0.32;
+      return 0.5 - 0.5 * Math.cos(Math.PI * s);
+    }
+    // Slightly gentler expiratory fall
+    const s = (phase - 0.36) / 0.42;
+    return 0.5 + 0.5 * Math.cos(Math.PI * s);
+  }
+
+  /**
    * Evaluate ETCO2 capnography waveform (normalized 0..1 of peak height) at respiratory phase [0, 1).
    */
   function evalCapnoPhase(phase) {
@@ -245,6 +262,19 @@
       this.prevY = null;
     }
 
+    setColor(hex) {
+      if (!hex || hex === this.color) return;
+      this.color = hex;
+      if (!this.canvas || this.width <= 0 || this.height <= 0) return;
+      // Instantly recolor existing painted waveform pixels in-place without wiping the trace
+      const ctx = this.ctx;
+      ctx.save();
+      ctx.globalCompositeOperation = "source-in";
+      ctx.fillStyle = hex;
+      ctx.fillRect(0, 0, this.width, this.height);
+      ctx.restore();
+    }
+
     /**
      * Draw a sweep segment from oldX to newX (wrapping at canvas width) with an erase bar ahead.
      */
@@ -305,12 +335,14 @@
       this.onHeartbeat = this.options.onHeartbeat || null;
       this.sweepSeconds = this.options.sweepSeconds || 6.5; // ~25 mm/s desktop feel
       this.vitals = { ...global.ResusApp.DEFAULT_VITALS };
+      this.patientType = "adult";
 
       this.channels = {
-        ecg: canvases.ecg ? new WaveformChannel(canvases.ecg, "#00ff41", 2.6) : null,
-        pleth: canvases.pleth ? new WaveformChannel(canvases.pleth, "#ffea00", 2.6) : null,
-        bp: canvases.bp ? new WaveformChannel(canvases.bp, "#ff3b30", 2.6) : null,
-        etco2: canvases.etco2 ? new WaveformChannel(canvases.etco2, "#f8fafc", 2.6) : null,
+        ecg: canvases.ecg ? new WaveformChannel(canvases.ecg, "#18ff3c", 2.2) : null,
+        pleth: canvases.pleth ? new WaveformChannel(canvases.pleth, "#3ae8ff", 2.2) : null,
+        bp: canvases.bp ? new WaveformChannel(canvases.bp, "#d92626", 2.2) : null,
+        resp: canvases.resp ? new WaveformChannel(canvases.resp, "#ffd426", 2.1) : null,
+        etco2: canvases.etco2 ? new WaveformChannel(canvases.etco2, "#f8fafc", 2.2) : null,
       };
 
       this.running = false;
@@ -342,9 +374,10 @@
       return this.prngState / 4294967296;
     }
 
-    setVitals(vitals) {
+    setVitals(vitals, patientType) {
       const prevRhythm = this.vitals.rhythm;
       this.vitals = { ...this.vitals, ...vitals };
+      if (patientType) this.patientType = patientType;
       // If rhythm changed dramatically, bring upcoming pacemaker right in so change is immediate
       if (this.vitals.rhythm !== prevRhythm) {
         this.wenckebachIdx = 0;
@@ -357,6 +390,15 @@
 
     setSweepSpeed(mmPerSec) {
       this.sweepSeconds = mmPerSec === 50 ? 3.25 : 6.5;
+    }
+
+    setChannelColors(colors) {
+      if (!colors) return;
+      if (this.channels.ecg && colors.ecg) this.channels.ecg.setColor(colors.ecg);
+      if (this.channels.pleth && colors.spo2) this.channels.pleth.setColor(colors.spo2);
+      if (this.channels.bp && colors.abp) this.channels.bp.setColor(colors.abp);
+      if (this.channels.resp && colors.resp) this.channels.resp.setColor(colors.resp);
+      if (this.channels.etco2 && colors.etco2) this.channels.etco2.setColor(colors.etco2);
     }
 
     resizeAll() {
@@ -590,10 +632,33 @@
     _samplePleth(t) {
       const v = this.vitals;
       if (isArrestRhythm(v.rhythm) || v.hr <= 0 || v.spo2 <= 0 || v.sbp <= 0) {
-        return 0.14 + 0.005 * Math.sin(t * 3.1);
+        return 0.14 + 0.004 * Math.sin(t * 3.1);
       }
-      // Perfusion dampening when hypotensive (SBP < 100 mmHg)
-      const perfusion = clamp((v.sbp - 35) / 65, 0.18, 1.0);
+      const map = Math.round((Number(v.sbp) + 2 * Number(v.dbp)) / 3);
+      const pulsePressure = Math.max(0, Number(v.sbp) - Number(v.dbp));
+      const { lowMap, flatMap, mildMap } = global.ResusApp.plethThresholdsForDisplay({
+        patient_type: this.patientType,
+      });
+
+      // Flat pleth when MAP falls below flatMap (severe shock / loss of peripheral pulse)
+      if (map < flatMap) {
+        return 0.14 + 0.006 * Math.sin(t * 4.3) + 0.004 * Math.sin(t * 9.7);
+      }
+
+      // Perfusion scaling roughly following ABP / MAP & pulse pressure
+      let perfusion;
+      if (map < lowMap) {
+        const frac = (map - flatMap) / Math.max(1, lowMap - flatMap);
+        perfusion = 0.06 + frac * 0.16;
+      } else if (map < mildMap) {
+        const frac = (map - lowMap) / Math.max(1, mildMap - lowMap);
+        perfusion = 0.36 + frac * 0.46;
+      } else {
+        const mapFactor = clamp(0.82 + ((map - mildMap) / 45) * 0.14, 0.82, 0.98);
+        const ppFactor = clamp(0.78 + (pulsePressure / 50) * 0.24, 0.72, 1.06);
+        perfusion = clamp(mapFactor * ppFactor, 0.72, 1.0);
+      }
+
       let pulse = 0;
       for (let i = 0; i < this.mechEvents.length; i++) {
         const ev = this.mechEvents[i];
@@ -602,7 +667,10 @@
           pulse = Math.max(pulse, evalPlethPulse(dt, ev.period));
         }
       }
-      return clamp(0.14 + pulse * 0.74 * perfusion, 0.08, 0.94);
+
+      // Add subtle low-perfusion baseline wander when MAP < lowMap
+      const wander = map < lowMap ? 0.012 * Math.sin(t * 3.7) : 0;
+      return clamp(0.14 + wander + pulse * 0.74 * perfusion, 0.08, 0.94);
     }
 
     _sampleAbp(t) {
@@ -626,18 +694,24 @@
       return clamp(0.08 + val * 0.95, 0.08, 0.94);
     }
 
-    _sampleEtco2(dtSub) {
+    _sampleRespAndEtco2(dtSub) {
       const v = this.vitals;
       const rr = Number(v.rr) || 0;
       const etco2 = Number(v.etco2) || 0;
-      if (rr <= 0 || etco2 <= 0) {
-        return 0.12;
+      if (rr <= 0) {
+        return { resp: 0.18, etco2: 0.12 };
       }
       this.respPhase = (this.respPhase + (rr / 60) * dtSub) % 1;
+      const respWave = evalRespPhase(this.respPhase);
+      const respVal = clamp(0.16 + respWave * 0.68, 0.08, 0.92);
+
+      if (etco2 <= 0) {
+        return { resp: respVal, etco2: 0.12 };
+      }
       const capno = evalCapnoPhase(this.respPhase);
-      // Scale height proportionally to ETCO2 (typical 4.0-5.3 kPa fills ~55-75% height)
       const heightScale = clamp(etco2 / 7.2, 0.18, 0.84);
-      return clamp(0.12 + capno * heightScale, 0.08, 0.94);
+      const etco2Val = clamp(0.12 + capno * heightScale, 0.08, 0.94);
+      return { resp: respVal, etco2: etco2Val };
     }
 
     _step(dtSec) {
@@ -648,6 +722,7 @@
       const ecgSamples = [];
       const plethSamples = [];
       const bpSamples = [];
+      const respSamples = [];
       const etco2Samples = [];
 
       const prevSimTime = this.simTime;
@@ -668,7 +743,9 @@
         ecgSamples.push(this._sampleEcg(t));
         plethSamples.push(this._samplePleth(t));
         bpSamples.push(this._sampleAbp(t));
-        etco2Samples.push(this._sampleEtco2(subDt));
+        const rPair = this._sampleRespAndEtco2(subDt);
+        respSamples.push(rPair.resp);
+        etco2Samples.push(rPair.etco2);
       }
 
       const draw = (ch, samples) => {
@@ -680,6 +757,7 @@
       draw(this.channels.ecg, ecgSamples);
       draw(this.channels.pleth, plethSamples);
       draw(this.channels.bp, bpSamples);
+      draw(this.channels.resp, respSamples);
       draw(this.channels.etco2, etco2Samples);
     }
   }
